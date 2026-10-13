@@ -563,7 +563,7 @@
   align-items: center;
   gap: 5px;
   background: white;
-  padding: 5px 5x;
+  padding: 5px;   /* do v1.9.0 literówka „5px 5x" — reguła nieważna, bez odstępu */
   border-radius: 10px;
   border: 1px solid #bdc3c7;
   box-shadow: 0 4px 8px rgba(0,0,0,0.1);
