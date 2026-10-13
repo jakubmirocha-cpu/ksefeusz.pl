@@ -785,28 +785,6 @@ function parseFa(faNode) {
 	podmiot1K: faNode.getElementsByTagNameNS(ns, "Podmiot1K")[0] ? 
     parsePodmiot1K(faNode.getElementsByTagNameNS(ns, "Podmiot1K")[0]) : null,
 	
-	  // Rozszerzone dane korekty (już masz daneKorygowane, ale dodajemy pełne)
-	podmiot2KFull: Array.from(faNode.getElementsByTagNameNS(ns, "Podmiot2K")).map(p2kNode => {
-    const daneId = p2kNode.getElementsByTagNameNS(ns, "DaneIdentyfikacyjne")[0];
-    const adres = p2kNode.getElementsByTagNameNS(ns, "Adres")[0];
-		return {
-		  nip: getText(daneId, "NIP"),
-		  nazwa: getText(daneId, "Nazwa"),
-		  kodUE: getText(daneId, "KodUE"),
-		  nrVatUE: getText(daneId, "NrVatUE"),
-		  kodKrajuId: getText(daneId, "KodKraju"),
-		  nrID: getText(daneId, "NrID"),
-		  brakID: getText(daneId, "BrakID") === "1",
-		  idNabywcy: getText(p2kNode, "IDNabywcy"),
-		  adres: adres ? {
-			kodKraju: getText(adres, "KodKraju"),
-			linia1: getText(adres, "AdresL1"),
-			linia2: getText(adres, "AdresL2"),
-			gln: getText(adres, "GLN")
-		  } : null
-		};
-	}),
-	
     // Dodatkowe znaczniki
     fp: getText(faNode, "FP") === "1",
     tp: getText(faNode, "TP") === "1",

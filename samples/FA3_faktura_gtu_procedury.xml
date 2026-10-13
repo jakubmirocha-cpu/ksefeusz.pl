@@ -28,6 +28,11 @@
     - drugi transport: przewoznik zagraniczny (KodKraju + NrID)
     - Zalacznik: blok danych z tabela i metadanymi tabeli (TMetaDane)
 
+  Dopisane w v1.9.1 (liczby tak jak w XML, zera w dopiskach):
+    - wiersz 10: energia z cena z 4 miejscami po przecinku (0,5050 zl/kWh), ilosc
+      ulamkowa (1234,5678 kWh) i opustem 0.00 — opustu nie pokazujemy
+    - DodatkowyOpis wiersza 10 z liczbami ("00123456", "28") — pokazywane bez zmian
+
   Arytmetyka jest spojna (P_15 = suma P_13_* + P_14_*), zeby walidator spojnosci
   naglowka milczal. Dane sa fikcyjne, NIP-y i GLN-y maja poprawne sumy kontrolne.
   Plik zwalidowany przeciwko documentations/schemat.xsd.
@@ -153,15 +158,15 @@ xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">
 		<WZ>WZ/2026/03/118</WZ>
 		<WZ>WZ/2026/03/119</WZ>
 		<P_6>2026-02-28</P_6>
-		<P_13_1>9800.00</P_13_1>
-		<P_14_1>2254.00</P_14_1>
+		<P_13_1>10423.46</P_13_1>
+		<P_14_1>2397.40</P_14_1>
 		<P_13_2>900.00</P_13_2>
 		<P_14_2>72.00</P_14_2>
 		<P_13_5>400.00</P_13_5>
 		<P_14_5>76.00</P_14_5>
 		<P_13_7>60000.00</P_13_7>
 		<P_13_9>3000.00</P_13_9>
-		<P_15>76502.00</P_15>
+		<P_15>77268.86</P_15>
 		<Adnotacje>
 			<P_16>2</P_16>
 			<P_17>2</P_17>
@@ -208,6 +213,16 @@ xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">
 			<NrWiersza>4</NrWiersza>
 			<Klucz>Banderole</Klucz>
 			<Wartosc>PL-AKC-2026-778</Wartosc>
+		</DodatkowyOpis>
+		<DodatkowyOpis>
+			<NrWiersza>10</NrWiersza>
+			<Klucz>Numer licznika</Klucz>
+			<Wartosc>00123456</Wartosc>
+		</DodatkowyOpis>
+		<DodatkowyOpis>
+			<NrWiersza>10</NrWiersza>
+			<Klucz>Okres rozliczeniowy (dni)</Klucz>
+			<Wartosc>28</Wartosc>
 		</DodatkowyOpis>
 		<FaWiersz>
 			<NrWierszaFa>1</NrWierszaFa>
@@ -328,6 +343,18 @@ xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">
 			<P_12_XII>19.00</P_12_XII>
 			<Procedura>WSTO_EE</Procedura>
 		</FaWiersz>
+		<FaWiersz>
+			<NrWierszaFa>10</NrWierszaFa>
+			<P_7>Energia elektryczna czynna — magazyn Raszyn, luty 2026</P_7>
+			<Indeks>ENE-CZ-01</Indeks>
+			<P_8A>kWh</P_8A>
+			<P_8B>1234.5678</P_8B>
+			<P_9A>0.5050</P_9A>
+			<P_10>0.00</P_10>
+			<P_11>623.46</P_11>
+			<P_11Vat>143.40</P_11Vat>
+			<P_12>23</P_12>
+		</FaWiersz>
 		<Rozliczenie>
 			<Obciazenia>
 				<Kwota>50.00</Kwota>
@@ -339,7 +366,7 @@ xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">
 				<Powod>Zaliczka wpłacona 2026-02-10</Powod>
 			</Odliczenia>
 			<SumaOdliczen>200.00</SumaOdliczen>
-			<DoZaplaty>76352.00</DoZaplaty>
+			<DoZaplaty>77118.86</DoZaplaty>
 		</Rozliczenie>
 		<Platnosc>
 			<TerminPlatnosci>

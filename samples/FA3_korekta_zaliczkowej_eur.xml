@@ -19,6 +19,9 @@
     - zamówienie: kwota VAT wiersza (P_11VatZ), UU_IDZ jako numer pozycji zamówienia,
       GTIN, PKWiU, indeks, znacznik załącznika nr 15
     - korekta bez wierszy FaWiersz (faktury zaliczkowe ich nie mają)
+    - dane nabywców sprzed korekty (v1.9.1): Podmiot2K dla nabywcy (para po NIP)
+      i dla dodatkowego nabywcy z Podmiot3, rola 4 (para po IDNabywcy) — każdy
+      ma stać przy swoim podmiocie, raz
 
   Dane są fikcyjne, NIP-y mają poprawne sumy kontrolne.
   Plik zwalidowany przeciwko documentations/schemat.xsd.
@@ -58,6 +61,20 @@ xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">
 		<JST>2</JST>
 		<GV>2</GV>
 	</Podmiot2>
+	<Podmiot3>
+		<IDNabywcy>DN-2026-01</IDNabywcy>
+		<DaneIdentyfikacyjne>
+			<NIP>3333333333</NIP>
+			<Nazwa>Sady Grójeckie Delta sp. z o.o.</Nazwa>
+		</DaneIdentyfikacyjne>
+		<Adres>
+			<KodKraju>PL</KodKraju>
+			<AdresL1>ul. Jabłoniowa 12</AdresL1>
+			<AdresL2>05-600 Grójec</AdresL2>
+		</Adres>
+		<Rola>4</Rola>
+		<Udzial>40</Udzial>
+	</Podmiot3>
 	<Fa>
 		<KodWaluty>EUR</KodWaluty>
 		<P_1>2026-06-03</P_1>
@@ -93,6 +110,29 @@ xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">
 			<NrKSeF>1</NrKSeF>
 			<NrKSeFFaKorygowanej>9999999999-20260512-4A7C21E9B3D0-5F</NrKSeFFaKorygowanej>
 		</DaneFaKorygowanej>
+		<Podmiot2K>
+			<DaneIdentyfikacyjne>
+				<NIP>1111111111</NIP>
+				<Nazwa>Przetwórnia Owoców Delta sp. z o.o.</Nazwa>
+			</DaneIdentyfikacyjne>
+			<Adres>
+				<KodKraju>PL</KodKraju>
+				<AdresL1>ul. Sadownicza 4</AdresL1>
+				<AdresL2>05-600 Grójec</AdresL2>
+			</Adres>
+		</Podmiot2K>
+		<Podmiot2K>
+			<DaneIdentyfikacyjne>
+				<NIP>3333333333</NIP>
+				<Nazwa>Sady Delta sp. z o.o.</Nazwa>
+			</DaneIdentyfikacyjne>
+			<Adres>
+				<KodKraju>PL</KodKraju>
+				<AdresL1>ul. Wiśniowa 3</AdresL1>
+				<AdresL2>05-600 Grójec</AdresL2>
+			</Adres>
+			<IDNabywcy>DN-2026-01</IDNabywcy>
+		</Podmiot2K>
 		<P_15ZK>12300.00</P_15ZK>
 		<KursWalutyZK>4.2500</KursWalutyZK>
 		<Platnosc>

@@ -285,10 +285,13 @@ function renderPodmiotUpowaznionyHTML(puData) {
   return html;
 }
 
-function renderPodmiot3HTML(p3Data) {
+// przed — dane tego podmiotu z faktury korygowanej (Podmiot2K sparowany przez
+// sparujPodmiot2K), gdy korekta dotyczy danych dodatkowego nabywcy.
+function renderPodmiot3HTML(p3Data, przed) {
   if (!p3Data) return '';
 
-  let html = `<div class="col"><h2>${tUpper('Podmiot trzeci')} ${p3Data.rolaInna ? t('(inny)') : ''}</h2>`;
+  const naglowek = `<h2>${tUpper('Podmiot trzeci')} ${p3Data.rolaInna ? t('(inny)') : ''}</h2>`;
+  let html = '';
 
   if (p3Data.nazwa) html += `<strong>${p3Data.nazwa}</strong><br>`;
 
@@ -334,8 +337,8 @@ function renderPodmiot3HTML(p3Data) {
     }
   }
 
-  html += `</div>`;
-  return html;
+  const tresc = przed ? przedPoKorekcieHTML(podmiotTrescHTML(przed), html) : html;
+  return `<div class="col">${naglowek}${tresc}</div>`;
 }
 
 function renderPodmiot1KHTML(p1kData) {
@@ -358,6 +361,47 @@ function renderPodmiot1KHTML(p1kData) {
 
   html += '</div></div>';
   return html;
+}
+
+// Dane nabywcy sprzed korekty (Podmiot2K) przy WŁAŚCIWYM podmiocie — wspólne dla HTML
+// i PDF. Schemat: Podmiot2K dotyczy nabywcy z Podmiot2 ALBO dodatkowego nabywcy
+// z Podmiot3, a identyfikator ma być ten sam co w części Podmiot2 / Podmiot3 faktury
+// korygującej. Do v1.9.0 pierwszy Podmiot2K zawsze stał w kolumnie Nabywca — przy
+// korekcie danych dodatkowego nabywcy wyglądało to jak zmiana nabywcy na inny NIP —
+// a wszystkie jeszcze raz w sekcji „Dane nabywców przed korektą".
+// Para po IDNabywcy, gdy jest po obu stronach, inaczej po identyfikatorze podatkowym.
+// Zwraca { dlaPodmiot2, dlaPodmiot3: Map(indeks Podmiot3 → dane), bezPary: [] }.
+function sparujPodmiot2K(p2, p3Array, p2kArray) {
+  const wynik = { dlaPodmiot2: null, dlaPodmiot3: new Map(), bezPary: [] };
+  const identyfikator = p => !p ? ''
+    : p.nip ? 'NIP:' + p.nip
+    : (p.kodUE && p.nrVatUE) ? 'UE:' + p.kodUE + p.nrVatUE
+    : (p.kodKrajuId && p.nrID) ? 'ID:' + p.kodKrajuId + p.nrID
+    : '';
+  const pasuje = (k, p) => !!p && ((k.idNabywcy && p.idNabywcy)
+    ? k.idNabywcy === p.idNabywcy
+    : !!identyfikator(k) && identyfikator(k) === identyfikator(p));
+  for (const k of (p2kArray || [])) {
+    if (!wynik.dlaPodmiot2 && pasuje(k, p2)) { wynik.dlaPodmiot2 = k; continue; }
+    const i = (p3Array || []).findIndex((p, idx) => !wynik.dlaPodmiot3.has(idx) && pasuje(k, p));
+    if (i >= 0) wynik.dlaPodmiot3.set(i, k);
+    else wynik.bezPary.push(k);
+  }
+  return wynik;
+}
+
+// Treść bloku podmiotu bez kolumny i bez nagłówka — do bloków „przed / po korekcie".
+// Do v1.9.0 zamiast tego usuwano z HTML-a pierwsze '</div>' (zamykało blok NIP-u,
+// nie kolumnę), a pusty nagłówek zostawał i rysował zbędną linię.
+function podmiotTrescHTML(podmiot) {
+  return renderPodmiotHTML(podmiot, '').replace(/^<div class="col"><h2><\/h2>/, '').replace(/<\/div>$/, '');
+}
+
+function przedPoKorekcieHTML(przedHtml, poHtml) {
+  return `<div style="margin-bottom:5px; background:#fef5e7; padding:5px;">`
+    + `<small style="color:#7f8c8d;">${tUpper('Przed korektą')}</small><br>${przedHtml}</div>`
+    + `<div style="background:#e8f8f5; padding:5px;">`
+    + `<small style="color:#27ae60;">${tUpper('Po korekcie')}</small><br>${poHtml}</div>`;
 }
 
 function renderPodmiot2KFullHTML(p2kFullArray) {
@@ -1802,14 +1846,16 @@ function render(xml, fileName, xmlContent) {
   const p2Node = fakturaNode.getElementsByTagNameNS(ns, "Podmiot2")[0];
   const p3Nodes = fakturaNode.getElementsByTagNameNS(ns, "Podmiot3");
   const puNode = fakturaNode.getElementsByTagNameNS(ns, "PodmiotUpowazniony")[0];
-  const p2kNode = faNode.getElementsByTagNameNS(ns, "Podmiot2K")[0];
 
   const p1Raw = parsePodmiot(p1Node, 'podmiot1');
   const p1Data = escDeep(p1Raw);
   const p2Data = escDeep(parsePodmiot(p2Node, 'podmiot2'));
   const p3DataArray = escDeep(Array.from(p3Nodes).map(node => parsePodmiot(node, 'podmiot3')));
   const puData = escDeep(parsePodmiotUpowazniony(puNode));
-  const p2kData = p2kNode ? escDeep(parsePodmiot(p2kNode, 'podmiot2')) : null;
+  // Dane nabywców sprzed korekty — każdy Podmiot2K przy swoim podmiocie (sparujPodmiot2K)
+  const p2kPary = sparujPodmiot2K(p2Data, p3DataArray,
+    escDeep(Array.from(faNode.getElementsByTagNameNS(ns, "Podmiot2K")).map(node => parsePodmiot(node, 'podmiot2'))));
+  const p2kData = p2kPary.dlaPodmiot2;
 
   const faRaw = parseFa(faNode);
   const faData = escDeep(faRaw);
@@ -1841,16 +1887,9 @@ function render(xml, fileName, xmlContent) {
   containerContent += `<div class="col">`;
   if (p2kData) {
     containerContent += `<h2>${tUpper('Nabywca')}</h2>`;
-    containerContent += `<div style="margin-bottom:5px; background:#fef5e7; padding:5px;">`;
-    containerContent += `<small style="color:#7f8c8d;">${tUpper('Przed korektą')}</small><br>`;
-    containerContent += renderPodmiotHTML(p2kData, "").replace('<div class="col">', '').replace('</div>', '');
-    containerContent += `</div>`;
-    containerContent += `<div style="background:#e8f8f5; padding:5px;">`;
-    containerContent += `<small style="color:#27ae60;">${tUpper('Po korekcie')}</small><br>`;
-    containerContent += renderPodmiotHTML(p2Data, "").replace('<div class="col">', '').replace('</div>', '');
-    containerContent += `</div>`;
+    containerContent += przedPoKorekcieHTML(podmiotTrescHTML(p2kData), podmiotTrescHTML(p2Data));
   } else {
-    containerContent += renderPodmiotHTML(p2Data, tUpper('Nabywca')).replace('<div class="col">', '').replace('</div>', '');
+    containerContent += renderPodmiotHTML(p2Data, tUpper('Nabywca')).replace(/^<div class="col">/, '').replace(/<\/div>$/, '');
   }
 
   if (puData) {
@@ -1863,9 +1902,9 @@ function render(xml, fileName, xmlContent) {
   if (p3DataArray.length > 0) {
     for (let i = 0; i < p3DataArray.length; i += 2) {
       containerContent += `<div class="section two-cols">`;
-      containerContent += renderPodmiot3HTML(p3DataArray[i]);
+      containerContent += renderPodmiot3HTML(p3DataArray[i], p2kPary.dlaPodmiot3.get(i));
       if (i + 1 < p3DataArray.length) {
-        containerContent += renderPodmiot3HTML(p3DataArray[i + 1]);
+        containerContent += renderPodmiot3HTML(p3DataArray[i + 1], p2kPary.dlaPodmiot3.get(i + 1));
       } else {
         containerContent += `<div class="col"></div>`;
       }
@@ -2004,7 +2043,7 @@ if (faData.nrFaKorygowany) {
   containerContent += renderDodatkoweInformacjeHTML(faData, p1Data);
   containerContent += renderZaliczkaCzesciowaHTML(faData.zaliczkiCzesciowe);
   containerContent += renderPodmiot1KHTML(faData.podmiot1K);
-  containerContent += renderPodmiot2KFullHTML(faData.podmiot2KFull);
+  containerContent += renderPodmiot2KFullHTML(p2kPary.bezPary);   // tylko te bez pary
   containerContent += renderWarunkiTransakcjiHTML(warunkiData);
   containerContent += renderNoweSrodkiHTML(adnotacjeData);
   containerContent += renderAdnotacjeHTML(adnotacjeData);

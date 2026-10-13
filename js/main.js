@@ -93,10 +93,16 @@ function pdfRenderPodmiotUpowazniony(puData) {
   return { stack: content, margin: [0, 0, 0, 1] };
 }
 
-function pdfRenderPodmiot3(p3Data) {
+// przed — dane tego podmiotu z faktury korygowanej (sparujPodmiot2K w renderer.js)
+function pdfRenderPodmiot3(p3Data, przed) {
   if (!p3Data) return null;
 
   let content = [pdfSectionHeader(tUpper('Podmiot trzeci') + (p3Data.rolaInna ? ' ' + tUpper('(inny)') : ''))];
+  if (przed) {
+    content.push({ text: tUpper('Przed korektą'), fontSize: 8, color: '#7f8c8d', margin: [0, 0, 0, 1] });
+    content.push(...pdfRenderPodmiot(przed, '').slice(1));
+    content.push({ text: tUpper('Po korekcie'), fontSize: 8, color: '#27ae60', margin: [0, 3, 0, 1] });
+  }
 
   if (p3Data.nazwa) content.push({ text: p3Data.nazwa, bold: true, margin: [0, 0, 0, 1] });
   if (p3Data.nip) content.push({ text: `NIP: ${p3Data.prefiks ? p3Data.prefiks + ' ' : ''}${p3Data.nip}`, margin: [0, 0, 0, 1] });
@@ -1161,13 +1167,15 @@ function generatePdfWithPdfMake(action = 'download') {
     const p2Node = fakturaNode.getElementsByTagNameNS(ns, "Podmiot2")[0];
     const p3Nodes = fakturaNode.getElementsByTagNameNS(ns, "Podmiot3");
     const puNode = fakturaNode.getElementsByTagNameNS(ns, "PodmiotUpowazniony")[0];
-    const p2kNode = faNode.getElementsByTagNameNS(ns, "Podmiot2K")[0];
 
     const p1Data = parsePodmiot(p1Node, 'podmiot1');
     const p2Data = parsePodmiot(p2Node, 'podmiot2');
     const p3DataArray = Array.from(p3Nodes).map(node => parsePodmiot(node, 'podmiot3'));
     const puData = parsePodmiotUpowazniony(puNode);
-    const p2kData = p2kNode ? parsePodmiot(p2kNode, 'podmiot2') : null;
+    // Dane nabywców sprzed korekty — każdy Podmiot2K przy swoim podmiocie (jak w HTML)
+    const p2kPary = sparujPodmiot2K(p2Data, p3DataArray,
+      Array.from(faNode.getElementsByTagNameNS(ns, "Podmiot2K")).map(node => parsePodmiot(node, 'podmiot2')));
+    const p2kData = p2kPary.dlaPodmiot2;
 
     const faData = parseFa(faNode);
     const platnoscData = parsePlatnosc(faNode.getElementsByTagNameNS(ns, "Platnosc")[0]);
@@ -1288,7 +1296,7 @@ function generatePdfWithPdfMake(action = 'download') {
     }
 
     // Podmioty trzecie - parami obok siebie
-    const p3Contents = p3DataArray.map(d => pdfRenderPodmiot3(d)).filter(c => c);
+    const p3Contents = p3DataArray.map((d, i) => pdfRenderPodmiot3(d, p2kPary.dlaPodmiot3.get(i))).filter(c => c);
     for (let i = 0; i < p3Contents.length; i += 2) {
       if (p3Contents[i + 1]) {
         docDefinition.content.push(pdfTwoBox(p3Contents[i], p3Contents[i + 1]));
@@ -1411,7 +1419,7 @@ function generatePdfWithPdfMake(action = 'download') {
     if (p1kContent) docDefinition.content.push(pdfBox(p1kContent));
 
     // Rozszerzone dane nabywców przed korektą
-    const p2kFullContent = pdfRenderPodmiot2KFull(faData.podmiot2KFull);
+    const p2kFullContent = pdfRenderPodmiot2KFull(p2kPary.bezPary);
     if (p2kFullContent) docDefinition.content.push(pdfBox(p2kFullContent));
 
     // Warunki transakcji
