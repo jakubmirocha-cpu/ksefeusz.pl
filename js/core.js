@@ -233,14 +233,82 @@ function formatPrice(value, forPdf = false) {
 }
 	
 
-// Ilość w formacie polskim: separatorem dziesiętnym jest PRZECINEK, tak jak
-// w kwotach obok (formatPrice). toFixed() zwraca kropkę, więc "3.500" czytało się
-// w polskim dokumencie jak trzy i pół tysiąca. Liczby całkowite zostają bez części
-// dziesiętnej. Dotyczy obu schematów — w FA(3) błąd nie rzucał się w oczy wyłącznie
-// dlatego, że nasze próbki mają ilości całkowite.
-function fmtQty(v) {
-  const n = parseFloat(v || 0);
-  return Number.isInteger(n) ? n.toString() : n.toFixed(3).replace('.', ',');
+// ============================================================================
+// LICZBY Z XML — bez zaokrąglania (v1.9.1)
+// ============================================================================
+// Cena jednostkowa i ilość pokazujemy TAK JAK W XML (decyzja Jakuba, 2026-10-13):
+// nigdy nie zaokrąglamy, ucinamy tylko zera na końcu — cena zachowuje co najmniej dwa
+// miejsca (15.380 → 15,38; 15.300 → 15,30), ilość schodzi aż do liczby całkowitej
+// (1.000 → 1; 1.001 → 1,001). Do v1.9.0 cena szła przez formatPrice (2 miejsca), choć
+// schemat dopuszcza 8 (TKwotowy2): 0,5050 zł/kWh wychodziło „0,51". Ilość szła przez
+// toFixed(3), choć TIlosci ma 6 miejsc, a 3,5 wychodziło „3,500".
+//
+// Formatujemy TEKST z pliku, nie liczbę: double trzyma 15–17 cyfr znaczących, a schemat
+// dopuszcza 22. Dlatego parsery oddają też surowy tekst (cenaNettoXml, iloscXml…).
+// Wartość wyliczoną (liczbę) zamieniamy na tekst przez toFixed(maxMiejsc) — przy okazji
+// znika szum obliczeń typu 1,1 − 1 = 0,1000000000009.
+// Separator tysięcy jak w formatPrice: w HTML encja &nbsp;, w PDF znak U+00A0.
+function formatDziesietna(value, minMiejsc, maxMiejsc, forPdf = false) {
+  if (value === undefined || value === null || value === '') return '';
+  const s = typeof value === 'number'
+    ? (isFinite(value) ? value.toFixed(maxMiejsc) : '')
+    : String(value).trim().replace(/\s/g, '').replace(',', '.');
+  const m = s.match(/^([+-]?)(\d*)(?:\.(\d*))?$/);
+  if (!m || (m[2] === '' && !m[3])) return String(value);   // nie liczba — zostaje jak w pliku
+  let znak = m[1] === '-' ? '-' : '';
+  const calk = m[2].replace(/^0+(?=\d)/, '') || '0';
+  let ulamek = (m[3] || '').replace(/0+$/, '');
+  while (ulamek.length < minMiejsc) ulamek += '0';
+  if (/^0+$/.test(calk) && /^0*$/.test(ulamek)) znak = '';  // „-0,00" → „0,00"
+  const sep = forPdf ? ' ' : '&nbsp;';
+  return znak + calk.replace(/\B(?=(\d{3})+(?!\d))/g, sep) + (ulamek ? ',' + ulamek : '');
+}
+
+// Cena jednostkowa: P_9A, P_9B, P_10 (FA(3)), P_9AZ (zamówienie), P_7 (RR).
+function formatCena(value, forPdf = false) {
+  return formatDziesietna(value, 2, 8, forPdf);
+}
+
+// Ilość: P_8B, P_8BZ (FA(3)), P_6B (RR).
+function fmtQty(value, forPdf = false) {
+  return formatDziesietna(value, 0, 6, forPdf);
+}
+
+// Ile istotnych miejsc po przecinku ma liczba z XML („15.380" → 2). Wartość wyliczona
+// z ceny (np. „Cena po rabacie") dostaje tyle miejsc, ile ma cena, z której powstała.
+function miejscaPoPrzecinku(value) {
+  const m = String(value ?? '').match(/\.(\d*?)0*$/);
+  return m ? m[1].length : 0;
+}
+
+// Kurs waluty i inne liczby z XML, które zwyczajowo mają stałą liczbę miejsc (kurs: 4):
+// tylko przecinek zamiast kropki, cyfry bez zmian („4.2500" → „4,2500").
+function formatLiczbaXml(value) {
+  return String(value ?? '').trim().replace('.', ',');
+}
+
+// Procent bez „%": z XML — jak w pliku, bez zbędnych zer („19.00" → „19", „33.333333"
+// zostaje); wyliczony (liczba, np. rabat) — jedno miejsce po przecinku („10.0" → „10").
+function formatProcent(value) {
+  return formatDziesietna(typeof value === 'number' ? Number(value.toFixed(1)) : value, 0, 1);
+}
+
+// Czy wartość z XML jest liczbą różną od zera. Do v1.9.0 dopiski wiersza sprawdzały
+// `x !== "0"` — porównanie TEKSTU, więc „0.00" przechodziło i wychodziło „Opust: 0,00".
+function niezerowa(value) {
+  const n = parseFloat(String(value ?? '').replace(',', '.'));
+  return !isNaN(n) && n !== 0;
+}
+
+// Data z godziną (TDataCzas): bez przeliczania strefy, bo to dana z XML — „Z" → „UTC",
+// przesunięcie → „(UTC+01:00)". Do v1.9.0 „Wytworzono" gubiło „Z" (czas UTC wyglądał na
+// polski, różnica 1–2 h), a termin transportu stał surowy („2026-02-27T06:30:00Z").
+function formatDataCzas(value) {
+  const s = String(value || '').trim();
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:\d{2})?$/);
+  if (!m) return s;
+  const strefa = m[3];
+  return `${m[1]} ${m[2]}` + (!strefa ? '' : strefa === 'Z' ? ' UTC' : ` (UTC${strefa})`);
 }
 
 // ============================================================================
@@ -612,10 +680,13 @@ function parseFaWiersz(node, czyFakturaMarza = false) {
     pkob: getText(node, "PKOB"),
     
     ilosc: ilosc,
+    iloscXml: getText(node, "P_8B"),        // tekst z pliku — do wyświetlenia (fmtQty)
     jednostka: getText(node, "P_8A"),
-    
+
     cenaNetto: cenaNetto,
     cenaBrutto: cenaBrutto,
+    cenaNettoXml: getText(node, "P_9A"),    // tekst z pliku — do wyświetlenia (formatCena)
+    cenaBruttoXml: getText(node, "P_9B"),
     opusty: getText(node, "P_10"),
     
     kwotaNetto: kwotaNetto,
@@ -1216,9 +1287,11 @@ function parseFakturaRRWiersz(node) {
 
     jednostka: getText(node, "P_6A"),
     ilosc: num(getText(node, "P_6B")),
+    iloscXml: getText(node, "P_6B"),  // tekst z pliku — do wyświetlenia (fmtQty)
     klasa: getText(node, "P_6C"),     // klasa/jakość — w schemacie wymagana
 
     cena: num(getText(node, "P_7")),          // cena jednostkowa bez zwrotu
+    cenaXml: getText(node, "P_7"),            // tekst z pliku — do wyświetlenia (formatCena)
     wartoscBez: num(getText(node, "P_8")),    // wartość bez kwoty zwrotu
     stawkaZwrotu: stawka,
     stawkaZwrotuDisplay: rrStawkaMap[stawka] || (stawka ? stawka + "%" : "—"),

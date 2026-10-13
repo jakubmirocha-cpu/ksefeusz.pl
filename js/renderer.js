@@ -169,7 +169,7 @@ function renderNaglowekHTML(faData, fileName, naglowekData) {
       : `<span>${t('brak numeru KSeF w nazwie pliku')}</span>`;
 
   let dodatkoweInfo = [];
-  if (naglowekData?.dataWytworzenia) dodatkoweInfo.push(`${t('Wytworzono')}: ${naglowekData.dataWytworzenia.replace('T', ' ').replace(/([+-]\d{2}:\d{2})$/, ' $1').replace(/Z$/, '')}`);
+  if (naglowekData?.dataWytworzenia) dodatkoweInfo.push(`${t('Wytworzono')}: ${formatDataCzas(naglowekData.dataWytworzenia)}`);
   if (naglowekData?.systemInfo) dodatkoweInfo.push(`${t('System')}: ${naglowekData.systemInfo}`);
   let dodatkoweInfoHtml = dodatkoweInfo.length > 0 ? ` | ${dodatkoweInfo.join(' | ')}` : '';
 
@@ -228,7 +228,7 @@ function renderPodmiotHTML(podmiot, tytul) {
   if (podmiot.jst) gridItems.push({html: `<span>JST: <strong>${podmiot.jst === "1" ? t('jednostka podrzędna') : t('nie')}</strong></span>`, hide: podmiot.jst !== "1"});
   if (podmiot.gv) gridItems.push({html: `<span>GV: <strong>${podmiot.gv === "1" ? t('członek grupy VAT') : t('nie')}</strong></span>`, hide: podmiot.gv !== "1"});
   if (podmiot.status) gridItems.push({html: `<span><strong>${t('Status')}:</strong> ${t(taxpayerStatusMap[podmiot.status]) || podmiot.status}</span>`});
-  if (podmiot.udzial) gridItems.push({html: `<span><strong>${t('Udział')}:</strong> ${parseFloat(podmiot.udzial).toFixed(2)}%</span>`});
+  if (podmiot.udzial) gridItems.push({html: `<span><strong>${t('Udział')}:</strong> ${formatProcent(podmiot.udzial)}%</span>`});
 
   if (gridItems.length > 0) {
     html += '<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 1px; font-size: 9px;">';
@@ -315,7 +315,7 @@ function renderPodmiot3HTML(p3Data) {
   if (p3Data.adres?.gln) gridItems.push(`<span><strong>GLN:</strong> ${p3Data.adres.gln}</span>`);
   if (p3Data.nrKlienta) gridItems.push(`<span><strong>${t('Nr klienta')}:</strong> ${p3Data.nrKlienta}</span>`);
   if (p3Data.idNabywcy) gridItems.push(`<span><strong>${t('ID nabywcy')}:</strong> ${p3Data.idNabywcy}</span>`);
-  if (p3Data.udzial) gridItems.push(`<span><strong>${t('Udział')}:</strong> ${parseFloat(p3Data.udzial).toFixed(2)}%</span>`);
+  if (p3Data.udzial) gridItems.push(`<span><strong>${t('Udział')}:</strong> ${formatProcent(p3Data.udzial)}%</span>`);
 
   if (gridItems.length > 0) {
     html += '<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 1px; font-size: 9px;">';
@@ -517,6 +517,66 @@ function hasAnyRabat(wiersze) {
   return wiersze.some(w => rabatEffectivePrice(w) !== null);
 }
 
+// Dopiski pod opisem wiersza faktury — jedna lista dla HTML i PDF (pdfRowArray).
+// Do v1.9.0 każdy tor miał własną kopię, a zero w opuście, akcyzie i kursie przechodziło
+// przez porównanie TEKSTU (`!== "0"`): „0.00" dawało „Opust: 0,00". Teraz niezerowa().
+function dodatkiWiersza(w, forPdf = false) {
+  const d = [];
+  if (w.gtu) d.push(w.gtuDisplay);
+  if (w.procedura) d.push(w.proceduraDisplay);
+  if (w.pkwiu) d.push(`PKWiU: ${w.pkwiu}`);
+  if (w.cn) d.push(`CN: ${w.cn}`);
+  if (w.pkob) d.push(`PKOB: ${w.pkob}`);
+  if (niezerowa(w.kwotaAkcyzy)) d.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy, forPdf)}`);
+  if (w.stawkaOSS) d.push(`OSS: ${formatProcent(w.stawkaOSS)}%`);
+  // Rabat — dwa źródła, deduplikujemy:
+  //  1) jawne P_10 (w.opusty) — pokazujemy jako "Opust: X" tylko gdy NIE pojawi się
+  //     wyliczony "Rabat: X (Y%)" niżej (typowo P_10 jest wliczone w kwotaNetto i te dwa
+  //     wpisy by się duplikowały). Pokazuje się tylko w rzadkim przypadku gdy P_10
+  //     jest deklarowane bez wpływu na kwotaNetto.
+  //  2) Rabat/narzut zaszyty w wartości netto (gdy cena × ilość ≠ kwotaNetto) —
+  //     pokazuje wartość i procent, bardziej użyteczne.
+  const expectedN = (parseFloat(w.cenaNetto) || 0) * (parseFloat(w.ilosc) || 0);
+  const actualN = parseFloat(w.kwotaNetto) || 0;
+  const hasCalcRabat = !w.czyMarza && expectedN > 0.01 && Math.abs(expectedN - actualN) > 0.01;
+  if (niezerowa(w.opusty) && !hasCalcRabat) d.push(`${t('Opust')}: ${formatCena(w.opusty, forPdf)}`);
+  if (hasCalcRabat) {
+    const diff = expectedN - actualN;
+    const pct = formatProcent(Math.abs(diff / expectedN * 100));
+    d.push(diff > 0
+      ? `${t('Rabat')}: ${formatPrice(diff, forPdf)} (${pct}%)`
+      : `${t('Narzut')}: ${formatPrice(-diff, forPdf)} (${pct}%)`);
+  }
+  if (w.dataPozycji) d.push(`${t('Data')}: ${w.dataPozycji}`);
+  if (niezerowa(w.kursWaluty)) d.push(`${t('Kurs')}: ${formatLiczbaXml(w.kursWaluty)}`);
+  if (w.zal15) d.push(t('Zał.15'));
+  // UUID (w.uuid) celowo nie pokazujemy — to dane techniczne używane wyłącznie
+  // do parowania wierszy w korektach (groupCorrectionRows).
+  return d;
+}
+
+// Komórka „Cena" wiersza faktury — wspólna dla HTML i PDF. Cena tak jak w XML
+// (formatCena). Przy marży netto nie jest ujawniane, więc pokazujemy cenę brutto
+// (`brutto: true` — tor dokleja dopisek „(brutto)"). Cena netto wyliczona z ceny brutto
+// (faktura w cenach brutto) przychodzi z parseFaWiersz jako liczba z 4 miejscami.
+// Gdy wystawca nie podał żadnej ceny, komórka jest pusta — do v1.9.0 stało „0,00".
+function cenaWiersza(w, forPdf = false) {
+  if (w.cenaBrutto && (w.cenaNetto === 0 || Math.abs(w.cenaNetto) < 0.01)) {
+    return { tekst: formatCena(w.cenaBruttoXml || w.cenaBrutto, forPdf), brutto: true };
+  }
+  if (w.cenaNettoXml) return { tekst: formatCena(w.cenaNettoXml, forPdf), brutto: false };
+  if (w.cenaNetto) return { tekst: formatCena(w.cenaNetto, forPdf), brutto: false };
+  return { tekst: '', brutto: false };
+}
+
+// „Cena po rabacie" = kwotaNetto / ilość — wartość wyliczona; dostaje tyle miejsc po
+// przecinku, ile ma cena z XML (co najmniej dwa). Pusta, gdy wiersz nie ma rabatu.
+function cenaPoRabacieTekst(w, forPdf = false) {
+  const eff = rabatEffectivePrice(w);
+  if (eff === null) return '';
+  return formatCena(eff.toFixed(Math.max(2, miejscaPoPrzecinku(w.cenaNettoXml))), forPdf);
+}
+
 function rowHTML(w, isBefore = false, showRabatCol = false) {
   const net = w.kwotaNetto;
   const rateDisplay = w.stawkaVatDisplay;
@@ -529,43 +589,7 @@ function rowHTML(w, isBefore = false, showRabatCol = false) {
 
   // Opis z dodatkami
   let pelnyOpis = w.opis || '';
-  let dodatki = [];
-
-  if (w.gtu) dodatki.push(w.gtuDisplay);
-  if (w.procedura) dodatki.push(w.proceduraDisplay);
-  if (w.pkwiu) dodatki.push(`PKWiU: ${w.pkwiu}`);
-  if (w.cn) dodatki.push(`CN: ${w.cn}`);
-  if (w.pkob) dodatki.push(`PKOB: ${w.pkob}`);
-  if (w.kwotaAkcyzy && w.kwotaAkcyzy !== "0") dodatki.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy)}`);
-  if (w.stawkaOSS) dodatki.push(`OSS: ${w.stawkaOSS}%`);
-  // Rabat — dwa źródła, deduplikujemy:
-  //  1) jawne P_10 (w.opusty) — pokazujemy jako "Opust: X" tylko gdy NIE pojawi się
-  //     wyliczony "Rabat: X (Y%)" niżej (typowo P_10 jest wliczone w kwotaNetto i te dwa
-  //     wpisy by się duplikowały). Pokazuje się tylko w rzadkim przypadku gdy P_10
-  //     jest deklarowane bez wpływu na kwotaNetto.
-  //  2) Rabat/narzut zaszyty w wartości netto (gdy cena × ilość ≠ kwotaNetto) —
-  //     pokazuje wartość i procent, bardziej użyteczne.
-  {
-    const expectedN = (parseFloat(w.cenaNetto) || 0) * (parseFloat(w.ilosc) || 0);
-    const actualN = parseFloat(w.kwotaNetto) || 0;
-    const hasCalcRabat = !w.czyMarza && expectedN > 0.01 && Math.abs(expectedN - actualN) > 0.01;
-
-    if (w.opusty && w.opusty !== "0" && !hasCalcRabat) {
-      dodatki.push(`${t('Opust')}: ${formatPrice(w.opusty)}`);
-    }
-    if (hasCalcRabat) {
-      const diff = expectedN - actualN;
-      const pct = Math.abs(diff / expectedN * 100);
-      dodatki.push(diff > 0
-        ? `${t('Rabat')}: ${formatPrice(diff)} (${pct.toFixed(1)}%)`
-        : `${t('Narzut')}: ${formatPrice(-diff)} (${pct.toFixed(1)}%)`);
-    }
-  }
-  if (w.dataPozycji) dodatki.push(`${t('Data')}: ${w.dataPozycji}`);
-  if (w.kursWaluty && w.kursWaluty !== "0") dodatki.push(`${t('Kurs')}: ${w.kursWaluty}`);
-  if (w.zal15) dodatki.push(t('Zał.15'));
-  // UUID (w.uuid) celowo nie pokazujemy w UI — to dane techniczne używane
-  // wyłącznie do parowania wierszy w korektach (groupCorrectionRows).
+  const dodatki = dodatkiWiersza(w);
 
   if (dodatki.length > 0) {
     pelnyOpis += ' <small>(' + dodatki.join(' | ') + ')</small>';
@@ -575,25 +599,14 @@ function rowHTML(w, isBefore = false, showRabatCol = false) {
     pelnyOpis += ` <small>${t('(przed korektą)')}</small>`;
   }
 
-  // Logika dla ceny — dla marży cenaNetto=0 (netto nie jest ujawniane), pokazujemy cenaBrutto
-  let cenaKomorka;
-  if (w.cenaBrutto && w.cenaBrutto !== "0" && (w.cenaNetto === 0 || Math.abs(w.cenaNetto) < 0.01)) {
-    cenaKomorka = `${formatPrice(w.cenaBrutto)} <small>${t('(brutto)')}</small>`;
-  } else {
-    cenaKomorka = formatPrice(w.cenaNetto);
-  }
+  const cena = cenaWiersza(w);
+  const cenaKomorka = cena.brutto ? `${cena.tekst} <small>${t('(brutto)')}</small>` : cena.tekst;
 
   let rowClass = isBefore ? 'before-row' : '';
 
   // Komórka "Cena po rabacie": efektywna cena jednostkowa (kwotaNetto / ilość)
   // — pokazujemy tylko gdy wiersz rzeczywiście ma rabat (rabatEffectivePrice ≠ null).
-  let rabatCell = '';
-  if (showRabatCol) {
-    const eff = rabatEffectivePrice(w);
-    rabatCell = eff !== null
-      ? `<td class="right">${formatPrice(eff)}</td>`
-      : '<td></td>';
-  }
+  const rabatCell = showRabatCol ? `<td class="right">${cenaPoRabacieTekst(w)}</td>` : '';
 
   return `
 <tr class="${rowClass}">
@@ -601,7 +614,7 @@ function rowHTML(w, isBefore = false, showRabatCol = false) {
   <td>${pelnyOpis}</td>
   <td>${w.indeks || '—'}</td>
   <td>${w.gtin || '—'}</td>
-  <td class="right">${fmtQty(w.ilosc)}</td>
+  <td class="right">${fmtQty(w.iloscXml)}</td>
   <td class="center">${w.jednostka || ''}</td>
   <td class="right">${cenaKomorka}</td>
   ${rabatCell}
@@ -862,7 +875,7 @@ function renderZaliczkaCzesciowaHTML(zaliczkiData) {
     html += `<span class="info-label">${t('Zaliczka')}</span>`;
     if (z.dataOtrzymania) html += `<div><strong>${t('Data otrzymania')}:</strong> ${z.dataOtrzymania}</div>`;
     if (z.kwota) html += `<div><strong>${t('Kwota')}:</strong> ${formatPrice(z.kwota)}</div>`;
-    if (z.kursWaluty) html += `<div><strong>${t('Kurs waluty')}:</strong> ${z.kursWaluty}</div>`;
+    if (z.kursWaluty) html += `<div><strong>${t('Kurs waluty')}:</strong> ${formatLiczbaXml(z.kursWaluty)}</div>`;
     html += `</div>`;
   }
 
@@ -908,7 +921,7 @@ function renderWarunkiTransakcjiHTML(w) {
 
   // Kurs umowny
   if (w.kursUmowny && w.walutaUmowna) {
-    html += `<div class="info-item"><span class="info-label">${t('Kurs umowny')}:</span> 1 ${w.walutaUmowna} = ${w.kursUmowny} PLN</div>`;
+    html += `<div class="info-item"><span class="info-label">${t('Kurs umowny')}:</span> 1 ${w.walutaUmowna} = ${formatLiczbaXml(w.kursUmowny)} PLN</div>`;
     hasContent = true;
   }
 
@@ -971,8 +984,8 @@ function renderWarunkiTransakcjiHTML(w) {
       // Daty transportu
       if (tr.dataRozp || tr.dataZak) {
         let daty = [];
-        if (tr.dataRozp) daty.push(`${t('od:')} ${tr.dataRozp}`);
-        if (tr.dataZak) daty.push(`${t('do:')} ${tr.dataZak}`);
+        if (tr.dataRozp) daty.push(`${t('od:')} ${formatDataCzas(tr.dataRozp)}`);
+        if (tr.dataZak) daty.push(`${t('do:')} ${formatDataCzas(tr.dataZak)}`);
         html += `<div><strong>${t('Termin')}:</strong> ${daty.join(' ')}</div>`;
       }
 
@@ -1162,9 +1175,9 @@ function renderDodatkoweInformacjeHTML(faData, p1Data) {
   if (faData.fp) infoItems.push({ label: t("Faktura do paragonu"), value: t("Tak"), title: t("Faktura, o której mowa w art. 109 ust. 3d ustawy") });
   if (faData.tp) infoItems.push({ label: t("Powiązania"), value: t("Tak") });
   if (faData.zwrotAkcyzy) infoItems.push({ label: t("Zwrot akcyzy"), value: t("Tak") });
-  if (faData.kursWalutyZ) infoItems.push({ label: t("Kurs waluty"), value: faData.kursWalutyZ });
+  if (faData.kursWalutyZ) infoItems.push({ label: t("Kurs waluty"), value: formatLiczbaXml(faData.kursWalutyZ) });
   if (faData.p15zk) infoItems.push({ label: t("Kwota przed korektą"), value: formatPrice(faData.p15zk) });
-  if (faData.kursWalutyZK) infoItems.push({ label: t("Kurs waluty przed korektą"), value: faData.kursWalutyZK });
+  if (faData.kursWalutyZK) infoItems.push({ label: t("Kurs waluty przed korektą"), value: formatLiczbaXml(faData.kursWalutyZK) });
 
   // Status sprzedawcy
   if (p1Data?.status) {
@@ -1280,25 +1293,12 @@ function renderDodatkoweInformacjeHTML(faData, p1Data) {
 
           for (let klucz of chunkKlucze) {
             const wartosci = opisyMap.get(klucz);
-            let wyswietlanaWartosc = '—';
+            // Wartość to wolny tekst wystawcy — pokazujemy go bez zmian, jak PDF.
+            // Do v1.9.0 każdą liczbę formatowaliśmy jak kwotę: „2024" → „2 024,00",
+            // „00123" → „123,00" (rok, kod, numer, liczba sztuk).
+            const wyswietlanaWartosc = wartosci ? wartosci.join(', ') : '—';
 
-            if (wartosci) {
-              if (wartosci.length === 1) {
-                wyswietlanaWartosc = wartosci[0];
-                if (/^\d+([.,]\d{1,2})?$/.test(wyswietlanaWartosc.replace(/\s/g, ''))) {
-                  wyswietlanaWartosc = formatPrice(wyswietlanaWartosc);
-                }
-              } else {
-                wyswietlanaWartosc = wartosci.map(w => {
-                  if (/^\d+([.,]\d{1,2})?$/.test(w.replace(/\s/g, ''))) {
-                    return formatPrice(w);
-                  }
-                  return w;
-                }).join(', ');
-              }
-            }
-
-            html += `<td style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px, ;">${wyswietlanaWartosc}</td>`;
+            html += `<td style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px;">${wyswietlanaWartosc}</td>`;
           }
 
           html += '</tr>';
@@ -1412,8 +1412,8 @@ function zamowienieDodatki(w, forPdf = false) {
   if (w.pkwiu) d.push(`PKWiU: ${w.pkwiu}`);
   if (w.cn) d.push(`CN: ${w.cn}`);
   if (w.pkob) d.push(`PKOB: ${w.pkob}`);
-  if (w.kwotaAkcyzy && w.kwotaAkcyzy !== "0") d.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy, forPdf)}`);
-  if (w.stawkaOSS) d.push(`OSS: ${w.stawkaOSS}%`);
+  if (niezerowa(w.kwotaAkcyzy)) d.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy, forPdf)}`);
+  if (w.stawkaOSS) d.push(`OSS: ${formatProcent(w.stawkaOSS)}%`);
   if (w.gtu) d.push(w.gtuDisplay);
   if (w.procedura) d.push(w.proceduraDisplay);
   if (w.zal15) d.push(t('Zał.15'));
@@ -1463,7 +1463,7 @@ function renderZamowienieHTML(zamowienieData) {
       html += `<td>${w.indeks || '—'}</td>`;
       html += `<td class="right">${fmtQty(w.ilosc)}</td>`;
       html += `<td class="center">${w.jednostka || ''}</td>`;
-      html += `<td class="right">${formatPrice(w.cenaNetto)}</td>`;
+      html += `<td class="right">${formatCena(w.cenaNetto)}</td>`;
       html += `<td class="right">${formatPrice(w.kwotaNetto)}</td>`;
       html += `<td class="center">${w.stawkaVatDisplay || ''}</td>`;
       if (kolumnaVat) html += `<td class="right">${w.kwotaVatXml ? formatPrice(w.kwotaVatXml) : '—'}</td>`;
@@ -1905,7 +1905,7 @@ if (faData.nrFaKorygowany) {
   <td></td>
   <td class="right">${diffQty !== 0 ? fmtQty(diffQty) : ''}</td>
   <td class="center">—</td>
-  <td class="right">${diffPrice !== 0 ? formatPrice(diffPrice) : ''}</td>
+  <td class="right">${diffPrice !== 0 ? formatCena(diffPrice) : ''}</td>
   ${rabatEmpty}
   <td class="right">${diffNet !== 0 ? formatPrice(diffNet) : ''}</td>
   <td class="center">${stawkaRoznicowa}</td>
@@ -2168,14 +2168,20 @@ function rrCorrectionDiffRowsAllowed(rrData, wierszeArray) {
 
 // Wiersz tabeli pozycji RR. Kolumna "Klasa/jakość" (P_6C) jest w schemacie
 // wymagana, więc zawsze widoczna — to element odróżniający fakturę RR.
+// Dopiski pod nazwą wiersza RR — jedna lista dla HTML i PDF (pdfRRRowArray).
+function dodatkiWierszaRR(w) {
+  const d = [];
+  if (w.gtin) d.push(`EAN/GTIN: ${w.gtin}`);
+  if (w.pkwiu) d.push(`PKWiU: ${w.pkwiu}`);
+  if (w.cn) d.push(`CN: ${w.cn}`);
+  if (w.dataNabycia) d.push(`Data nabycia: ${w.dataNabycia}`);
+  if (niezerowa(w.kursWaluty)) d.push(`Kurs: ${formatLiczbaXml(w.kursWaluty)}`);
+  return d;
+}
+
 function rrRowHTML(w, isBefore = false) {
   let opis = w.nazwa || '';
-  const dodatki = [];
-  if (w.gtin) dodatki.push(`EAN/GTIN: ${w.gtin}`);
-  if (w.pkwiu) dodatki.push(`PKWiU: ${w.pkwiu}`);
-  if (w.cn) dodatki.push(`CN: ${w.cn}`);
-  if (w.dataNabycia) dodatki.push(`Data nabycia: ${w.dataNabycia}`);
-  if (w.kursWaluty && w.kursWaluty !== "0") dodatki.push(`Kurs: ${w.kursWaluty}`);
+  const dodatki = dodatkiWierszaRR(w);
   if (dodatki.length > 0) opis += ' <small>(' + dodatki.join(' | ') + ')</small>';
   if (isBefore) opis += ' <small>(przed korektą)</small>';
 
@@ -2184,9 +2190,9 @@ function rrRowHTML(w, isBefore = false) {
   <td class="center">${w.nrWiersza || ''}</td>
   <td>${opis}</td>
   <td>${w.klasa || '—'}</td>
-  <td class="right">${fmtQty(w.ilosc)}</td>
+  <td class="right">${fmtQty(w.iloscXml)}</td>
   <td class="center">${w.jednostka || ''}</td>
-  <td class="right">${formatPrice(w.cena)}</td>
+  <td class="right">${formatCena(w.cenaXml)}</td>
   <td class="right">${formatPrice(w.wartoscBez)}</td>
   <td class="center">${w.stawkaZwrotuDisplay}</td>
   <td class="right">${formatPrice(w.kwotaZwrotu)}</td>
@@ -2426,7 +2432,7 @@ function renderRRDokument(xml, fileName, xmlContent) {
   <td colspan="2"><b>RÓŻNICA</b></td>
   <td class="right">${dQty !== 0 ? fmtQty(dQty) : ''}</td>
   <td class="center">—</td>
-  <td class="right">${dPrice !== 0 ? formatPrice(dPrice) : ''}</td>
+  <td class="right">${dPrice !== 0 ? formatCena(dPrice) : ''}</td>
   <td class="right">${dWartosc !== 0 ? formatPrice(dWartosc) : ''}</td>
   <td class="center">${stawka}</td>
   <td class="right">${dZwrot !== 0 ? formatPrice(dZwrot) : ''}</td>

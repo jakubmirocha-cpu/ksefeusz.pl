@@ -33,7 +33,7 @@ function pdfRenderPodmiot(data, tytul) {
   if (data.jst) gridItems.push({ text: `JST: ${data.jst === "1" ? t('jednostka podrzędna') : t('nie')}`, fontSize: 7 });
   if (data.gv) gridItems.push({ text: `GV: ${data.gv === "1" ? t('członek grupy VAT') : t('nie')}`, fontSize: 7 });
   if (data.status) gridItems.push({ text: `${t('Status')}: ${t(taxpayerStatusMap[data.status]) || data.status}`, fontSize: 7 });
-  if (data.udzial) gridItems.push({ text: `${t('Udział')}: ${parseFloat(data.udzial).toFixed(2)}%`, fontSize: 7 });
+  if (data.udzial) gridItems.push({ text: `${t('Udział')}: ${formatProcent(data.udzial)}%`, fontSize: 7 });
 
   if (gridItems.length > 0) {
     content.push(pdfCreateGrid(gridItems, 3));
@@ -122,7 +122,7 @@ function pdfRenderPodmiot3(p3Data) {
   if (p3Data.adres?.gln) gridItems.push({ text: `GLN: ${p3Data.adres.gln}`, fontSize: 7 });
   if (p3Data.nrKlienta) gridItems.push({ text: `${t('Nr klienta')}: ${p3Data.nrKlienta}`, fontSize: 7 });
   if (p3Data.idNabywcy) gridItems.push({ text: `${t('ID nabywcy')}: ${p3Data.idNabywcy}`, fontSize: 7 });
-  if (p3Data.udzial) gridItems.push({ text: `${t('Udział')}: ${parseFloat(p3Data.udzial).toFixed(2)}%`, fontSize: 7 });
+  if (p3Data.udzial) gridItems.push({ text: `${t('Udział')}: ${formatProcent(p3Data.udzial)}%`, fontSize: 7 });
 
   if (gridItems.length > 0) {
     content.push(pdfCreateGrid(gridItems, 3));
@@ -295,7 +295,7 @@ function pdfRenderZaliczkaCzesciowa(zaliczkiData) {
     let item = [];
     if (z.dataOtrzymania) item.push(`${t('Data')}: ${z.dataOtrzymania}`);
     if (z.kwota) item.push(`${t('Kwota')}: ${formatPrice(z.kwota, true)}`);
-    if (z.kursWaluty) item.push(`${t('Kurs')}: ${z.kursWaluty}`);
+    if (z.kursWaluty) item.push(`${t('Kurs')}: ${formatLiczbaXml(z.kursWaluty)}`);
 
     if (item.length > 0) {
       content.push({ text: '• ' + item.join(' • '), margin: [0, 0, 0, 1], fontSize: 8 });
@@ -344,7 +344,7 @@ function pdfRenderWarunkiTransakcji(w) {
 
   if (w.partie.length > 0) rows.push([t('Partie towaru') + ':', w.partie.join(', ')]);
   if (w.warunkiDostawy) rows.push([t('Incoterms') + ':', w.warunkiDostawy]);
-  if (w.kursUmowny && w.walutaUmowna) rows.push([t('Kurs umowny') + ':', `1 ${w.walutaUmowna} = ${w.kursUmowny} PLN`]);
+  if (w.kursUmowny && w.walutaUmowna) rows.push([t('Kurs umowny') + ':', `1 ${w.walutaUmowna} = ${formatLiczbaXml(w.kursUmowny)} PLN`]);
   if (w.podmiotPosredniczacy !== null) rows.push([t('Transakcja łańcuchowa') + ':', w.podmiotPosredniczacy ? t('Tak (podmiot pośredniczący)') : t('Nie')]);
 
   if (rows.length > 0) { content.push(pdfKvTable(rows)); hasContent = true; }
@@ -397,8 +397,8 @@ function pdfRenderTransport(tr) {
 
   if (tr.dataRozp || tr.dataZak) {
     let daty = [];
-    if (tr.dataRozp) daty.push(`${t('od:')} ${tr.dataRozp}`);
-    if (tr.dataZak) daty.push(`${t('do:')} ${tr.dataZak}`);
+    if (tr.dataRozp) daty.push(`${t('od:')} ${formatDataCzas(tr.dataRozp)}`);
+    if (tr.dataZak) daty.push(`${t('do:')} ${formatDataCzas(tr.dataZak)}`);
     content.push({ text: `${t('Termin transportu')}: ${daty.join(' ')}`, margin: [0, 0, 0, 1] });
   }
 
@@ -555,9 +555,9 @@ function pdfRenderDodatkoweInformacje(faData, p1Data) {
   if (faData.fp) infoItems.push({ text: `${t('Faktura do paragonu')}: ${t('Tak')}`, fontSize: 7 });
   if (faData.tp) infoItems.push({ text: `${t('Powiązania')}: ${t('Tak')}`, fontSize: 7 });
   if (faData.zwrotAkcyzy) infoItems.push({ text: `${t('Zwrot akcyzy')}: ${t('Tak')}`, fontSize: 7 });
-  if (faData.kursWalutyZ) infoItems.push({ text: `${t('Kurs waluty')}: ${faData.kursWalutyZ}`, fontSize: 7 });
+  if (faData.kursWalutyZ) infoItems.push({ text: `${t('Kurs waluty')}: ${formatLiczbaXml(faData.kursWalutyZ)}`, fontSize: 7 });
   if (faData.p15zk) infoItems.push({ text: `${t('Kwota przed korektą')}: ${formatPrice(faData.p15zk, true)}`, fontSize: 7 });
-  if (faData.kursWalutyZK) infoItems.push({ text: `${t('Kurs waluty przed korektą')}: ${faData.kursWalutyZK}`, fontSize: 7 });
+  if (faData.kursWalutyZK) infoItems.push({ text: `${t('Kurs waluty przed korektą')}: ${formatLiczbaXml(faData.kursWalutyZK)}`, fontSize: 7 });
   if (p1Data?.status) infoItems.push({ text: `${t('Status sprzedawcy')}: ${t(taxpayerStatusMap[p1Data.status]) || p1Data.status}`, fontSize: 7 });
   if (faData.okresFaKorygowanej) infoItems.push({ text: `${t('Okres korekty')}: ${faData.okresFaKorygowanej}`, fontSize: 7 });
 
@@ -874,9 +874,9 @@ function pdfCreateTableBody(wiersze, rodzaj, showRabatCol, showDiffRows) {
             { text: '', alignment: 'center' },
             { text: t('RÓŻNICA'), colSpan: 2 }, { text: '' },
             { text: '', alignment: 'center' },
-            { text: diffQty !== 0 ? fmtQty(diffQty) : '', alignment: 'right' },
+            { text: diffQty !== 0 ? fmtQty(diffQty, true) : '', alignment: 'right' },
             { text: '—', alignment: 'center' },
-            { text: diffPrice !== 0 ? formatPrice(diffPrice, true) : '', alignment: 'right' }
+            { text: diffPrice !== 0 ? formatCena(diffPrice, true) : '', alignment: 'right' }
           ];
           if (showRabatCol) diffRow.push({ text: '', alignment: 'right' });
           diffRow.push(
@@ -900,39 +900,8 @@ function pdfCreateTableBody(wiersze, rodzaj, showRabatCol, showDiffRows) {
 function pdfRowArray(w, isBefore, showRabatCol = false) {
   // Opis z dodatkami. fontSize 7 (zmniejszony o 1 vs domyślne 8) — żeby zmieścić kolumnę "Cena po rabacie".
   let opisFragmenty = [{ text: w.opis || '', fontSize: 7 }];
-  let dodatki = [];
-
-  if (w.gtu) dodatki.push(w.gtuDisplay);
-  if (w.procedura) dodatki.push(w.proceduraDisplay);
-  if (w.pkwiu) dodatki.push(`PKWiU: ${w.pkwiu}`);
-  if (w.cn) dodatki.push(`CN: ${w.cn}`);
-  if (w.pkob) dodatki.push(`PKOB: ${w.pkob}`);
-  if (w.kwotaAkcyzy && w.kwotaAkcyzy !== "0") dodatki.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy, true)}`);
-  if (w.stawkaOSS) dodatki.push(`OSS: ${w.stawkaOSS}%`);
-  // Rabat — dwa źródła, deduplikujemy (lustro logiki w renderer.js):
-  //  1) jawne P_10 (Opust) — pokazujemy tylko gdy NIE pojawi się wyliczony "Rabat: X (Y%)"
-  //  2) Rabat/narzut zaszyty w wartości netto (gdy cena × ilość ≠ kwotaNetto)
-  {
-    const expectedN = (parseFloat(w.cenaNetto) || 0) * (parseFloat(w.ilosc) || 0);
-    const actualN = parseFloat(w.kwotaNetto) || 0;
-    const hasCalcRabat = !w.czyMarza && expectedN > 0.01 && Math.abs(expectedN - actualN) > 0.01;
-
-    if (w.opusty && w.opusty !== "0" && !hasCalcRabat) {
-      dodatki.push(`${t('Opust')}: ${formatPrice(w.opusty, true)}`);
-    }
-    if (hasCalcRabat) {
-      const diff = expectedN - actualN;
-      const pct = Math.abs(diff / expectedN * 100);
-      dodatki.push(diff > 0
-        ? `${t('Rabat')}: ${formatPrice(diff, true)} (${pct.toFixed(1)}%)`
-        : `${t('Narzut')}: ${formatPrice(-diff, true)} (${pct.toFixed(1)}%)`);
-    }
-  }
-  if (w.dataPozycji) dodatki.push(`${t('Data')}: ${w.dataPozycji}`);
-  if (w.kursWaluty && w.kursWaluty !== "0") dodatki.push(`${t('Kurs')}: ${w.kursWaluty}`);
-  if (w.zal15) dodatki.push(t('Zał.15'));
-  // UUID (w.uuid) celowo nie pokazujemy w UI — to dane techniczne używane
-  // wyłącznie do parowania wierszy w korektach (groupCorrectionRows).
+  // Dopiski — ta sama lista co w HTML (dodatkiWiersza w renderer.js)
+  const dodatki = dodatkiWiersza(w, true);
 
   if (dodatki.length > 0) {
     opisFragmenty.push({ text: ' (' + dodatki.join(' | ') + ')', fontSize: 6, color: '#666666' });
@@ -942,13 +911,10 @@ function pdfRowArray(w, isBefore, showRabatCol = false) {
     opisFragmenty.push({ text: ' ' + t('(przed korektą)'), fontSize: 6, color: '#555555', italics: true });
   }
 
-  // LOGIKA DLA CENY — dla marży cenaNetto=0 (netto nie jest ujawniane), pokazujemy cenaBrutto
-  let cenaText;
-  if (w.cenaBrutto && w.cenaBrutto !== "0" && (w.cenaNetto === 0 || Math.abs(w.cenaNetto) < 0.01)) {
-    cenaText = `${formatPrice(w.cenaBrutto, true)} ${t('(brutto)')}`;
-  } else {
-    cenaText = formatPrice(w.cenaNetto, true);
-  }
+  // Cena — ta sama logika co w HTML (cenaWiersza w renderer.js): tak jak w XML,
+  // przy marży cena brutto z dopiskiem
+  const cena = cenaWiersza(w, true);
+  const cenaText = cena.brutto ? `${cena.tekst} ${t('(brutto)')}` : cena.tekst;
 
   // Dla procedury marży - pokazujemy "—" zamiast 0
   let nettoText, vatText;
@@ -962,18 +928,15 @@ function pdfRowArray(w, isBefore, showRabatCol = false) {
   }
 
   // Komórka "Cena po rabacie": efektywna cena jednostkowa (kwotaNetto / ilość)
-  // — tylko gdy wiersz rzeczywiście ma rabat (pdfRabatEffectivePrice ≠ null).
-  const effPrice = pdfRabatEffectivePrice(w);
-  const rabatCell = (effPrice !== null)
-    ? { text: formatPrice(effPrice, true), alignment: 'right', preserveWhiteSpace: true }
-    : { text: '', alignment: 'right' };
+  // — tylko gdy wiersz rzeczywiście ma rabat; wspólne z HTML (cenaPoRabacieTekst).
+  const rabatCell = { text: cenaPoRabacieTekst(w, true), alignment: 'right', preserveWhiteSpace: true };
 
   const row = [
     { text: w.nrWiersza || '', alignment: 'center' },
     { text: opisFragmenty },
     { text: w.indeks || '—' },
     { text: w.gtin || '—' },
-    { text: fmtQty(w.ilosc), alignment: 'right' },
+    { text: fmtQty(w.iloscXml, true), alignment: 'right' },
     { text: w.jednostka || '', alignment: 'center' },
     { text: cenaText, alignment: 'right', preserveWhiteSpace: true }
   ];
@@ -1119,9 +1082,9 @@ function pdfRenderZamowienie(zamowienieData) {
       w.nrWiersza || '',
       opis,
       w.indeks || '—',
-      fmtQty(w.ilosc),
+      fmtQty(w.ilosc, true),
       w.jednostka || '',
-      formatPrice(w.cenaNetto, true),
+      formatCena(w.cenaNetto, true),
       formatPrice(w.kwotaNetto, true),
       w.stawkaVatDisplay || ''
     ];
@@ -1132,6 +1095,8 @@ function pdfRenderZamowienie(zamowienieData) {
 
   content.push({
     table: {
+      headerRows: 1,
+      dontBreakRows: true,   // wiersz nie dzieli się między strony (v1.9.1)
       widths: ['auto', '*'].concat(Array(naglowek.length - 2).fill('auto')),
       body: tableBody
     },
@@ -1307,7 +1272,7 @@ function generatePdfWithPdfMake(action = 'download') {
     else if (ksefNumber) metaItems.push(`${t('Nr KSeF')}: ${ksefNumber} (${t('błędna suma kontrolna')})`);
     else metaItems.push(t('brak numeru KSeF w nazwie pliku'));
     if (naglowekData?.systemInfo) metaItems.push(`${t('System')}: ${naglowekData.systemInfo}`);
-    if (naglowekData?.dataWytworzenia) metaItems.push(`${t('Wytworzono')}: ${naglowekData.dataWytworzenia.replace('T', ' ').replace(/([+-]\d{2}:\d{2})$/, ' $1').replace(/Z$/, '')}`);
+    if (naglowekData?.dataWytworzenia) metaItems.push(`${t('Wytworzono')}: ${formatDataCzas(naglowekData.dataWytworzenia)}`);
     docDefinition.content.push({ text: metaItems.join('  ·  '), fontSize: 7, color: '#95a5a6', margin: [0, 0, 0, 4] });
 
     // Sprzedawca i nabywca
@@ -1397,7 +1362,9 @@ function generatePdfWithPdfMake(action = 'download') {
     // Bez wierszy nie renderujemy tabeli — same nagłówki kolumn (analogicznie do HTML).
     if (wierszeArray.length > 0) docDefinition.content.push({
       fontSize: 7,
-      table: { headerRows: 1, widths: colWidths, body: tableBody },
+      // dontBreakRows: wiersz nie dzieli się między strony — do v1.9.0 opis pozycji
+      // potrafił zostać na jednej stronie, a kwoty przejść na następną.
+      table: { headerRows: 1, dontBreakRows: true, widths: colWidths, body: tableBody },
       layout: {
         fillColor: function(rowIndex, node, _columnIndex) {
           if (rowIndex === 0) return '#e8e8e8';
@@ -2145,12 +2112,7 @@ function pdfRenderRRPaymentInfo(pl) {
 // Wiersz tabeli pozycji RR — 10 kolumn (lustro rrRowHTML).
 function pdfRRRowArray(w, isBefore) {
   let opis = w.nazwa || '';
-  const dodatki = [];
-  if (w.gtin) dodatki.push(`EAN/GTIN: ${w.gtin}`);
-  if (w.pkwiu) dodatki.push(`PKWiU: ${w.pkwiu}`);
-  if (w.cn) dodatki.push(`CN: ${w.cn}`);
-  if (w.dataNabycia) dodatki.push(`Data nabycia: ${w.dataNabycia}`);
-  if (w.kursWaluty && w.kursWaluty !== "0") dodatki.push(`Kurs: ${w.kursWaluty}`);
+  const dodatki = dodatkiWierszaRR(w);   // wspólne z HTML (renderer.js)
   if (dodatki.length > 0) opis += ` (${dodatki.join(' | ')})`;
   if (isBefore) opis += ' (przed korektą)';
 
@@ -2158,9 +2120,9 @@ function pdfRRRowArray(w, isBefore) {
     { text: w.nrWiersza || '', alignment: 'center' },
     { text: opis },
     { text: w.klasa || '—' },
-    { text: fmtQty(w.ilosc), alignment: 'right' },
+    { text: fmtQty(w.iloscXml, true), alignment: 'right' },
     { text: w.jednostka || '', alignment: 'center' },
-    { text: formatPrice(w.cena, true), alignment: 'right', preserveWhiteSpace: true },
+    { text: formatCena(w.cenaXml, true), alignment: 'right', preserveWhiteSpace: true },
     { text: formatPrice(w.wartoscBez, true), alignment: 'right', preserveWhiteSpace: true },
     { text: w.stawkaZwrotuDisplay, alignment: 'center' },
     { text: formatPrice(w.kwotaZwrotu, true), alignment: 'right', preserveWhiteSpace: true },
@@ -2207,9 +2169,9 @@ function pdfRRCreateTableBody(wiersze, jestKorekta, showDiffRows) {
           { text: '' },
           { text: 'RÓŻNICA', bold: true, italics: true },
           { text: '' },
-          { text: dQty !== 0 ? fmtQty(dQty) : '', alignment: 'right', italics: true },
+          { text: dQty !== 0 ? fmtQty(dQty, true) : '', alignment: 'right', italics: true },
           { text: '—', alignment: 'center' },
-          { text: dPrice !== 0 ? formatPrice(dPrice, true) : '', alignment: 'right', italics: true, preserveWhiteSpace: true },
+          { text: dPrice !== 0 ? formatCena(dPrice, true) : '', alignment: 'right', italics: true, preserveWhiteSpace: true },
           { text: dWartosc !== 0 ? formatPrice(dWartosc, true) : '', alignment: 'right', italics: true, preserveWhiteSpace: true },
           { text: stawka, alignment: 'center', italics: true },
           { text: dZwrot !== 0 ? formatPrice(dZwrot, true) : '', alignment: 'right', italics: true, preserveWhiteSpace: true },
@@ -2502,7 +2464,7 @@ function generateRRPdfWithPdfMake(action = 'download') {
     else metaItems.push('brak numeru KSeF w nazwie pliku');
     if (naglowekData && naglowekData.systemInfo) metaItems.push(`System: ${naglowekData.systemInfo}`);
     if (naglowekData && naglowekData.dataWytworzenia) {
-      metaItems.push('Wytworzono: ' + naglowekData.dataWytworzenia.replace('T', ' ').replace(/([+-]\d{2}:\d{2})$/, ' $1').replace(/Z$/, ''));
+      metaItems.push('Wytworzono: ' + formatDataCzas(naglowekData.dataWytworzenia));
     }
     docDefinition.content.push({ text: metaItems.join('  ·  '), fontSize: 7, color: '#95a5a6', margin: [0, 0, 0, 4] });
 
@@ -2572,6 +2534,7 @@ function generateRRPdfWithPdfMake(action = 'download') {
         fontSize: 7,
         table: {
           headerRows: 1,
+          dontBreakRows: true,   // wiersz nie dzieli się między strony (v1.9.1)
           widths: ['auto', '*', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'],
           body: tableBody
         },
