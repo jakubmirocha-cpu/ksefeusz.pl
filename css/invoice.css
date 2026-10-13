@@ -518,6 +518,18 @@
   line-height: 1.4;
 }
 
+/* Mechanizm podzielonej płatności — przelew MPP zamiast zwykłego (v1.9.1) */
+.payment-mpp-note {
+  background: #fff8e6;
+  border-left: 4px solid #e67e22;
+  border-radius: 3px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #5b3a1a;
+  line-height: 1.4;
+}
+
 .payment-qr-section {
   display: flex;
   flex-direction: column;

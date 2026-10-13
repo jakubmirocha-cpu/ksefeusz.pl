@@ -1608,6 +1608,17 @@ function kwotaDoPrzelewu(naleznosc, platnosc, rozliczenie) {
 //   whiteList     — w RR wyłączona (uzasadnienie przy wywołaniu w renderRR)
 // UWAGA: funkcja dostaje dane SUROWE, nie po escDeep() — wartości idą stąd także do
 // schowka (data-copy) i do kodu QR. Każde wstawienie do HTML musi przejść przez escAttr.
+// Kwota VAT do komunikatu przelewu MPP — VAT w złotych: P_14_1…P_14_4 (bez P_14_5,
+// to VAT OSS innego państwa), a przy fakturze w walucie obcej P_14_1W…P_14_4W.
+function kwotaVatMpp(faData) {
+  const v = (faData && faData.vatSummary) || {};
+  const pola = ((faData && faData.kodWaluty) || 'PLN') === 'PLN'
+    ? ['p14_1', 'p14_2', 'p14_3', 'p14_4']
+    : ['p14_1w', 'p14_2w', 'p14_3w', 'p14_4w'];
+  const suma = pola.reduce((s, k) => s + (parseFloat(v[k]) || 0), 0);
+  return (Math.round(suma * 100) / 100).toFixed(2);
+}
+
 function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {}) {
   const rachunki = opts.rachunki || (platnoscData && platnoscData.rachunki);
   const formaPrzelewu = opts.formaPrzelewu || "6";
@@ -1630,6 +1641,10 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
   const nip = p1Data?.nip || "";
   const adres = p1Data?.adres || null;
   const isPLN = currency === "PLN";
+  // Mechanizm podzielonej płatności (opts.mpp = { kwotaVat }) — przelew zleca się
+  // komunikatem MPP z kwotą VAT, a kod QR ZBP nie ma na nią pola (zeskanowany dałby
+  // zwykły przelew). Do v1.9.0 boks pomijał MPP i proponował zwykły przelew z kodem QR.
+  const mpp = opts.mpp || null;
 
   function copyRow(label, displayHtml, copyVal) {
     return `<div class="payment-field-row">
@@ -1687,11 +1702,21 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
 
   const nipHtml = nip ? copyRow('NIP', escAttr(nip), nip) : '';
 
-  const qrSection = isPLN ? `
+  const qrSection = mpp ? `
+    <div class="payment-qr-section">
+      <div class="payment-qr-label">Kod QR (standard ZBP) nie obsługuje<br>przelewu MPP — dane wpisz<br>w formularzu przelewu VAT w banku</div>
+    </div>` : isPLN ? `
     <div class="payment-qr-section">
       <div id="${qrId}"></div>
       <div class="payment-qr-label">Zeskanuj w aplikacji bankowej<br><small>standard ZBP</small></div>
     </div>` : '';
+
+  const mppNotaHtml = mpp
+    ? `<div class="payment-mpp-note"><strong>Mechanizm podzielonej płatności</strong> — zapłać przelewem MPP (komunikat VAT) w swoim banku.</div>`
+    : '';
+  const kwotaVatHtml = mpp
+    ? copyRow(isPLN ? 'Kwota VAT' : 'Kwota VAT (PLN)', `${formatPrice(mpp.kwotaVat)}&nbsp;PLN`, String(mpp.kwotaVat).replace('.', ','))
+    : '';
 
   return `<div class="payment-container">
     <button class="payment-toggle-btn" data-action="payment-box">
@@ -1701,12 +1726,14 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
     </button>
     <div class="payment-box">
       <div class="payment-fields">
+        ${mppNotaHtml}
         ${copyRow('Odbiorca', escAttr(recipientName), recipientName)}
         ${adresHtml}
         ${nipHtml}
         ${accountsHtml}
         ${copyRow('Kwota', formattedAmountHtml, formattedAmountCopy)}
         ${notaHtml}
+        ${kwotaVatHtml}
         ${copyRow('Tytuł przelewu', escAttr(title), title)}
       </div>
       ${qrSection}
@@ -2040,13 +2067,16 @@ if (faData.nrFaKorygowany) {
   // na końcu samo P_15 — reguły opisane przy kwotaDoPrzelewu().
   const przelew = kwotaDoPrzelewu(faRaw.vatSummary.p15, platnoscRaw, rozliczenieRaw);
 
+  // MPP (adnotacja P_18A = 1): boks prowadzi do przelewu MPP, bez kodu QR ZBP.
+  const mpp = adnotacjeData && adnotacjeData.p18a === "1" ? { kwotaVat: kwotaVatMpp(faRaw) } : null;
+
   const paymentQrId = 'pqr-' + Date.now();
-  const paymentHtml = renderPaymentContainerHTML(p1Raw, platnoscRaw, faRaw, paymentQrId, { amount: przelew.kwota, nota: przelew.nota });
+  const paymentHtml = renderPaymentContainerHTML(p1Raw, platnoscRaw, faRaw, paymentQrId, { amount: przelew.kwota, nota: przelew.nota, mpp });
   if (paymentHtml) {
     const paymentEl = document.createElement('div');
     paymentEl.innerHTML = paymentHtml;
     document.getElementById("pages").appendChild(paymentEl.firstElementChild);
-    if ((faRaw.kodWaluty || 'PLN') === 'PLN') {
+    if ((faRaw.kodWaluty || 'PLN') === 'PLN' && !mpp) {
       addPaymentQR(paymentQrId, przelew.kwota || '0', platnoscRaw.rachunki[0].nrRB, p1Raw?.nip || '', p1Raw?.nazwa || '', faRaw.nrFaktury || '');
     }
   }
