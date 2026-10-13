@@ -767,6 +767,21 @@ function pdfCreateGrid(items, columns = 3) {
   };
 }
 
+// Kolumna z kodem QR weryfikacji i numerem KSeF pod spodem — FA(3) i RR (wymóg MF).
+// pdfmake rysuje kod w całych punktach na moduł (floor(fit / liczba modułów)), więc kod
+// bywa mniejszy niż `fit`; kolumna ma stałą szerokość, a kod i podpis są w niej
+// wyśrodkowane. Numer w dwóch liniach (podpisKoduQR) — w jednej był szerszy od kodu
+// i kod uciekał w lewo (zgłoszenie Jakuba z testów 1.9.1).
+function pdfKodQR(qrUrl) {
+  return {
+    width: 110,
+    stack: [
+      { qr: qrUrl, fit: 110, alignment: 'center' },
+      { text: podpisKoduQR(currentFileName), fontSize: 6.5, alignment: 'center', margin: [0, 3, 0, 0] }
+    ]
+  };
+}
+
 function pdfSectionHeader(title, topMargin) {
   if (topMargin === undefined) topMargin = 0;
   if (!title) return { text: '', margin: [0, topMargin, 0, 0] };
@@ -1460,15 +1475,9 @@ if (unknownElements.length > 0) {
   docDefinition.content.push(pdfBox([
     pdfSectionHeader(tUpper('Weryfikacja faktury w KSeF'), 0),
     {
+      columnGap: 12,
       columns: [
-        {
-          // pod kodem numer KSeF — jak w HTML (numerKSeFZPliku), wymóg MF
-          width: 'auto',
-          stack: [
-            { qr: qrUrl, fit: 110, margin: [0, 0, 12, 0] },
-            { text: numerKSeFZPliku(currentFileName).tekst, fontSize: 6.5, alignment: 'center', margin: [0, 2, 12, 0] }
-          ]
-        },
+        pdfKodQR(qrUrl),
         {
           width: '*',
           stack: [
@@ -2614,15 +2623,9 @@ function generateRRPdfWithPdfMake(action = 'download') {
       docDefinition.content.push(pdfBox([
         pdfSectionHeader('WERYFIKACJA FAKTURY W KSEF', 0),
         {
+          columnGap: 12,
           columns: [
-            {
-              // pod kodem numer KSeF — jak w HTML (numerKSeFZPliku), wymóg MF
-              width: 'auto',
-              stack: [
-                { qr: qrUrl, fit: 110, margin: [0, 0, 12, 0] },
-                { text: numerKSeFZPliku(currentFileName).tekst, fontSize: 6.5, alignment: 'center', margin: [0, 2, 12, 0] }
-              ]
-            },
+            pdfKodQR(qrUrl),
             {
               width: '*',
               stack: [

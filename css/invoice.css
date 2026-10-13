@@ -617,6 +617,7 @@
   text-align: center;
   max-width: 190px;
   overflow-wrap: anywhere;
+  white-space: pre-line;   /* numer w dwóch liniach (podpisKoduQR) */
   margin-top: 2px;
 }
 

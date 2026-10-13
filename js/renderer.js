@@ -1563,7 +1563,17 @@ function numerKSeFZPliku(fileName) {
   return { numer, poprawny, tekst: poprawny ? numer : `${numer} (${t('błędna suma kontrolna')})` };
 }
 
-// Kod QR weryfikacji (KOD I) z numerem KSeF pod spodem (`podpis` — tekst z numerKSeFZPliku).
+// Podpis pod kodem QR — numer w dwóch liniach, podzielony po dacie („5265877635-20260115-"
+// / „010040741B3E-46"), jak w ulotce MF. W jednej linii był szerszy od kodu: w PDF kod
+// uciekał w lewo. Linie rozdziela '\n' (HTML: white-space: pre-line, PDF: tekst wprost).
+function podpisKoduQR(fileName) {
+  const n = numerKSeFZPliku(fileName);
+  if (!n.numer) return n.tekst;
+  const dwieLinie = n.numer.slice(0, 20) + '\n' + n.numer.slice(20);
+  return n.poprawny ? dwieLinie : `${dwieLinie}\n(${t('błędna suma kontrolna')})`;
+}
+
+// Kod QR weryfikacji (KOD I) z numerem KSeF pod spodem (`podpis` — tekst z podpisKoduQR).
 // Do v1.9.0 zamiast numeru stał hash dokumentu — jest w linku, czytelnikowi nic nie mówi.
 function addQRCode(containerId, nip, dataWystawienia, hash, podpis) {
   const container = document.getElementById(containerId);
@@ -2097,7 +2107,7 @@ if (faData.nrFaKorygowany) {
   document.getElementById("pages").appendChild(container);
 
   if (unknownElements.length === 0 && nipSprzedawcy && faRaw.dataWystawienia) {
-    addQRCode(qrContainerId, nipSprzedawcy, faRaw.dataWystawienia, xmlHash, numerKSeFZPliku(fileName).tekst);
+    addQRCode(qrContainerId, nipSprzedawcy, faRaw.dataWystawienia, xmlHash, podpisKoduQR(fileName));
   }
 
   // Payment container — dostaje dane SUROWE (*Raw): te same wartości idą do schowka
@@ -2598,7 +2608,7 @@ function renderRRDokument(xml, fileName, xmlContent) {
   document.getElementById("pages").appendChild(container);
 
   if (unknownElements.length === 0 && nipWystawcy && rrRaw.dataWystawienia) {
-    addQRCode(qrContainerId, nipWystawcy, rrRaw.dataWystawienia, xmlHash, numerKSeFZPliku(fileName).tekst);
+    addQRCode(qrContainerId, nipWystawcy, rrRaw.dataWystawienia, xmlHash, podpisKoduQR(fileName));
   }
 
   // ===== PAYMENT CONTAINER =====
