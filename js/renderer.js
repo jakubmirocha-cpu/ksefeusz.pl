@@ -1047,7 +1047,7 @@ function renderAdnotacjeHTML(a) {
   if (a.p18a) {
     const pos = a.p18a === "1";
     if (pos) hasPositive = true;
-    innerHtml += `<div class="info-item">${t('Split payment')}: <span class="info-label">${pos ? t('Tak') : t('Nie')}</span></div>`;
+    innerHtml += `<div class="info-item">${t('Mechanizm podzielonej płatności')}: <span class="info-label">${pos ? t('Tak') : t('Nie')}</span></div>`;
     hasContent = true;
   }
   if (a.p23) {
@@ -1506,7 +1506,22 @@ function renderFooterHTML(stopkaData) {
   return hasContent ? html : "";
 }
 
-function addQRCode(containerId, nip, dataWystawienia, hash) {
+// Numer KSeF do nagłówka i do podpisu pod kodem QR — ten sam stan w obu miejscach
+// i w obu torach. Numer znamy tylko z nazwy pliku: w XML go nie ma, bo KSeF nadaje go
+// po przyjęciu faktury (generator rządowy też dostaje go z zewnątrz, od aplikacji).
+// MF: „Pod kodem QR należy zamieścić numer KSeF e-Faktury". Bez numeru w nazwie pliku
+// piszemy wprost, dlaczego go nie ma (decyzja Jakuba, 2026-10-13); generator rządowy
+// zostawia wtedy puste miejsce.
+function numerKSeFZPliku(fileName) {
+  const numer = extractKSeFNumberFromFilename(fileName);
+  if (!numer) return { numer: null, poprawny: false, tekst: t('brak numeru KSeF w nazwie pliku') };
+  const poprawny = isValidKSeFNumber(numer);
+  return { numer, poprawny, tekst: poprawny ? numer : `${numer} (${t('błędna suma kontrolna')})` };
+}
+
+// Kod QR weryfikacji (KOD I) z numerem KSeF pod spodem (`podpis` — tekst z numerKSeFZPliku).
+// Do v1.9.0 zamiast numeru stał hash dokumentu — jest w linku, czytelnikowi nic nie mówi.
+function addQRCode(containerId, nip, dataWystawienia, hash, podpis) {
   const container = document.getElementById(containerId);
   if (!container) return;
   container.innerHTML = '';
@@ -1520,7 +1535,14 @@ function addQRCode(containerId, nip, dataWystawienia, hash) {
       return;
     }
     container.innerHTML = '';
-    container.appendChild(canvas);
+    const kod = document.createElement('div');
+    kod.className = 'qr-kod';
+    kod.appendChild(canvas);
+    const numer = document.createElement('div');
+    numer.className = 'qr-numer';
+    numer.textContent = podpis || '';   // numer pochodzi z nazwy pliku — tylko jako tekst
+    kod.appendChild(numer);
+    container.appendChild(kod);
     const infoDiv = document.createElement('div');
     infoDiv.className = 'qr-info';
     // nip i data przychodzą tu surowe (ten sam adres trafia do kodu QR), więc
@@ -1528,7 +1550,6 @@ function addQRCode(containerId, nip, dataWystawienia, hash) {
     infoDiv.innerHTML = `
       <strong>${t('Weryfikacja faktury w KSeF')}</strong>
       <div>${t('Zeskanuj kod QR lub kliknij link poniżej:')}</div>
-      <div class="qr-hash"><strong>${t('Hash dokumentu')}:</strong> ${escHtml(hash)}</div>
       <div class="qr-link">
         <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">${escHtml(url)}</a>
       </div>
@@ -2010,7 +2031,7 @@ if (faData.nrFaKorygowany) {
   document.getElementById("pages").appendChild(container);
 
   if (unknownElements.length === 0 && nipSprzedawcy && faRaw.dataWystawienia) {
-    addQRCode(qrContainerId, nipSprzedawcy, faRaw.dataWystawienia, xmlHash);
+    addQRCode(qrContainerId, nipSprzedawcy, faRaw.dataWystawienia, xmlHash, numerKSeFZPliku(fileName).tekst);
   }
 
   // Payment container — dostaje dane SUROWE (*Raw): te same wartości idą do schowka
@@ -2508,7 +2529,7 @@ function renderRRDokument(xml, fileName, xmlContent) {
   document.getElementById("pages").appendChild(container);
 
   if (unknownElements.length === 0 && nipWystawcy && rrRaw.dataWystawienia) {
-    addQRCode(qrContainerId, nipWystawcy, rrRaw.dataWystawienia, xmlHash);
+    addQRCode(qrContainerId, nipWystawcy, rrRaw.dataWystawienia, xmlHash, numerKSeFZPliku(fileName).tekst);
   }
 
   // ===== PAYMENT CONTAINER =====

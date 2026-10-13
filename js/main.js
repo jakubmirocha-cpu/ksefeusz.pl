@@ -438,7 +438,7 @@ function pdfRenderAdnotacje(a) {
   if (a.p16)  rows.push([lbl(t('Metoda kasowa') + ':'),        val(a.p16  === "1")]);
   if (a.p17)  rows.push([lbl(t('Samofakturowanie') + ':'),     val(a.p17  === "1")]);
   if (a.p18)  rows.push([lbl(t('Odwrotne obciążenie') + ':'),  val(a.p18  === "1")]);
-  if (a.p18a) rows.push([lbl(t('Split payment') + ':'),        val(a.p18a === "1")]);
+  if (a.p18a) rows.push([lbl(t('Mechanizm podzielonej płatności') + ':'),        val(a.p18a === "1")]);
   if (a.p23)  rows.push([lbl(t('Proc. uproszczona WE') + ':'), val(a.p23  === "1")]);
 
   if (a.proceduraMarzy) {
@@ -1454,15 +1454,17 @@ if (unknownElements.length > 0) {
     {
       columns: [
         {
+          // pod kodem numer KSeF — jak w HTML (numerKSeFZPliku), wymóg MF
           width: 'auto',
-          stack: [{ qr: qrUrl, fit: 110, margin: [0, 0, 12, 0] }]
+          stack: [
+            { qr: qrUrl, fit: 110, margin: [0, 0, 12, 0] },
+            { text: numerKSeFZPliku(currentFileName).tekst, fontSize: 6.5, alignment: 'center', margin: [0, 2, 12, 0] }
+          ]
         },
         {
           width: '*',
           stack: [
             { text: t('Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.'), fontSize: 8, margin: [0, 0, 0, 4] },
-            { text: t('Hash dokumentu') + ':', fontSize: 7, color: '#888888', margin: [0, 0, 0, 1] },
-            { text: xmlHash, fontSize: 6.5, font: 'Roboto', margin: [0, 0, 0, 4] },
             { text: t('Link weryfikacyjny') + ':', fontSize: 7, color: '#888888', margin: [0, 0, 0, 1] },
             { text: qrUrl, fontSize: 6.5, decoration: 'underline', color: '#3498db', link: qrUrl, margin: [0, 0, 0, 0] }
           ]
@@ -2605,13 +2607,18 @@ function generateRRPdfWithPdfMake(action = 'download') {
         pdfSectionHeader('WERYFIKACJA FAKTURY W KSEF', 0),
         {
           columns: [
-            { width: 'auto', stack: [{ qr: qrUrl, fit: 110, margin: [0, 0, 12, 0] }] },
+            {
+              // pod kodem numer KSeF — jak w HTML (numerKSeFZPliku), wymóg MF
+              width: 'auto',
+              stack: [
+                { qr: qrUrl, fit: 110, margin: [0, 0, 12, 0] },
+                { text: numerKSeFZPliku(currentFileName).tekst, fontSize: 6.5, alignment: 'center', margin: [0, 2, 12, 0] }
+              ]
+            },
             {
               width: '*',
               stack: [
                 { text: 'Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.', fontSize: 8, margin: [0, 0, 0, 4] },
-                { text: 'Hash dokumentu:', fontSize: 7, color: '#888888', margin: [0, 0, 0, 1] },
-                { text: xmlHash, fontSize: 6.5, margin: [0, 0, 0, 4] },
                 { text: 'Link weryfikacyjny:', fontSize: 7, color: '#888888', margin: [0, 0, 0, 1] },
                 { text: qrUrl, fontSize: 6.5, decoration: 'underline', color: '#3498db', link: qrUrl }
               ]
