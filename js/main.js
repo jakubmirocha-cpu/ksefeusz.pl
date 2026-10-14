@@ -30,8 +30,9 @@ function pdfRenderPodmiot(data, tytul) {
   if (data.kodUE && data.nrVatUE) gridItems.push({ text: `${t('VAT UE')}: ${data.kodUE} ${data.nrVatUE}`, fontSize: 7 });
   if (data.kodKrajuId && data.nrID) gridItems.push({ text: `${t('ID zagraniczny')}: ${data.kodKrajuId} ${data.nrID}`, fontSize: 7 });
   if (data.brakID) gridItems.push({ text: t('bez identyfikatora podatkowego'), italics: true, fontSize: 7 });
-  if (data.jst) gridItems.push({ text: `JST: ${data.jst === "1" ? t('jednostka podrzędna') : t('nie')}`, fontSize: 7 });
-  if (data.gv) gridItems.push({ text: `GV: ${data.gv === "1" ? t('członek grupy VAT') : t('nie')}`, fontSize: 7 });
+  // JST i GV tylko przy „tak" — jak w HTML (wartości oznaczającej brak nie pokazujemy)
+  if (data.jst === "1") gridItems.push({ text: `JST: ${t('jednostka podrzędna')}`, fontSize: 7 });
+  if (data.gv === "1") gridItems.push({ text: `GV: ${t('członek grupy VAT')}`, fontSize: 7 });
   if (data.status) gridItems.push({ text: `${t('Status')}: ${t(taxpayerStatusMap[data.status]) || data.status}`, fontSize: 7 });
   if (data.udzial) gridItems.push({ text: `${t('Udział')}: ${formatProcent(data.udzial)}%`, fontSize: 7 });
 
@@ -351,7 +352,7 @@ function pdfRenderWarunkiTransakcji(w) {
   if (w.partie.length > 0) rows.push([t('Partie towaru') + ':', w.partie.join(', ')]);
   if (w.warunkiDostawy) rows.push([t('Incoterms') + ':', w.warunkiDostawy]);
   if (w.kursUmowny && w.walutaUmowna) rows.push([t('Kurs umowny') + ':', `1 ${w.walutaUmowna} = ${formatLiczbaXml(w.kursUmowny)} PLN`]);
-  if (w.podmiotPosredniczacy !== null) rows.push([t('Transakcja łańcuchowa') + ':', w.podmiotPosredniczacy ? t('Tak (podmiot pośredniczący)') : t('Nie')]);
+  if (w.podmiotPosredniczacy) rows.push([t('Transakcja łańcuchowa') + ':', t('Tak (podmiot pośredniczący)')]);
 
   if (rows.length > 0) { content.push(pdfKvTable(rows)); hasContent = true; }
 
@@ -429,44 +430,34 @@ function pdfRenderTransport(tr) {
   return { stack: content, margin: [5, 0, 0, 3] };
 }
 
+// Adnotacje — tylko te na „tak", jak w HTML (renderAdnotacjeHTML). Bez żadnej — null,
+// sekcji nie ma. Do v1.9.0 PDF pokazywał zawsze wszystkie „Nie" i „Nie dotyczy".
 function pdfRenderAdnotacje(a) {
   if (!a) return null;
 
   const lbl = txt => ({ text: txt, color: '#555555' });
-  const val = (valueTak, extra) => ({
-    text: valueTak ? (extra ? `${t('Tak')} (${extra})` : t('Tak')) : (extra || t('Nie')),
-    bold: true,
-    color: valueTak ? '#1a5276' : '#333333'
-  });
+  const tak = extra => ({ text: extra ? `${t('Tak')} (${extra})` : t('Tak'), bold: true, color: '#1a5276' });
 
   const rows = [];
 
-  if (a.p16)  rows.push([lbl(t('Metoda kasowa') + ':'),        val(a.p16  === "1")]);
-  if (a.p17)  rows.push([lbl(t('Samofakturowanie') + ':'),     val(a.p17  === "1")]);
-  if (a.p18)  rows.push([lbl(t('Odwrotne obciążenie') + ':'),  val(a.p18  === "1")]);
-  if (a.p18a) rows.push([lbl(t('Mechanizm podzielonej płatności') + ':'),        val(a.p18a === "1")]);
-  if (a.p23)  rows.push([lbl(t('Proc. uproszczona WE') + ':'), val(a.p23  === "1")]);
+  if (a.p16 === "1")  rows.push([lbl(t('Metoda kasowa') + ':'), tak()]);
+  if (a.p17 === "1")  rows.push([lbl(t('Samofakturowanie') + ':'), tak()]);
+  if (a.p18 === "1")  rows.push([lbl(t('Odwrotne obciążenie') + ':'), tak()]);
+  if (a.p18a === "1") rows.push([lbl(t('Mechanizm podzielonej płatności') + ':'), tak()]);
+  if (a.p23 === "1")  rows.push([lbl(t('Procedura uproszczona WE') + ':'), tak()]);
 
-  if (a.proceduraMarzy) {
-    if (a.proceduraMarzy.wystepuje) {
-      const typy = [];
-      if (a.proceduraMarzy.biuraPodrozy)  typy.push(t("biura podróży"));
-      if (a.proceduraMarzy.towaryUzywane) typy.push(t("towary używane"));
-      if (a.proceduraMarzy.dzielaSztuki)  typy.push(t("dzieła sztuki"));
-      if (a.proceduraMarzy.antyki)        typy.push(t("kolekcjonerskie/antyki"));
-      rows.push([lbl(t('Procedura marży') + ':'), val(true, typy.join(', '))]);
-    } else {
-      rows.push([lbl(t('Procedura marży') + ':'), val(false)]);
-    }
+  if (a.proceduraMarzy && a.proceduraMarzy.wystepuje) {
+    const typy = [];
+    if (a.proceduraMarzy.biuraPodrozy)  typy.push(t("biura podróży"));
+    if (a.proceduraMarzy.towaryUzywane) typy.push(t("towary używane"));
+    if (a.proceduraMarzy.dzielaSztuki)  typy.push(t("dzieła sztuki"));
+    if (a.proceduraMarzy.antyki)        typy.push(t("kolekcjonerskie/antyki"));
+    rows.push([lbl(t('Procedura marży') + ':'), tak(typy.join(', '))]);
   }
 
-  if (a.zwolnienie) {
-    if (a.zwolnienie.p19) {
-      const podstawa = a.zwolnienie.p19a || a.zwolnienie.p19b || a.zwolnienie.p19c || t('brak podstawy');
-      rows.push([lbl(t('Zwolnienie') + ':'), val(true, podstawa)]);
-    } else if (a.zwolnienie.p19n) {
-      rows.push([lbl(t('Zwolnienie') + ':'), { text: t('Nie dotyczy'), bold: true, color: '#333333' }]);
-    }
+  if (a.zwolnienie && a.zwolnienie.p19) {
+    const podstawa = a.zwolnienie.p19a || a.zwolnienie.p19b || a.zwolnienie.p19c || t('brak podstawy');
+    rows.push([lbl(t('Zwolnienie') + ':'), tak(podstawa)]);
   }
 
   if (rows.length === 0) return null;
@@ -493,14 +484,12 @@ function pdfRenderNoweSrodki(a) {
   if (!a?.noweSrodkiTransportu) return null;
 
   const nst = a.noweSrodkiTransportu;
+  // P_22N („brak wewnątrzwspólnotowej dostawy nowych środków transportu") — nie pokazujemy
+  if (nst.p22n) return null;
+
   let content = [pdfSectionHeader(tUpper('Nowe środki transportu'))];
 
-  if (nst.p22n) {
-    content.push({ text: t('Wewnątrzwspólnotowa dostawa nowych środków transportu') + ': ' + t('Nie dotyczy'), margin: [0, 0, 0, 1] });
-    return { stack: content, margin: [0, 0, 0, 4] };
-  }
-
-  if (nst.p42_5 !== undefined) content.push({ text: `${t('Art. 42 ust. 5')}: ${nst.p42_5 ? t('Tak') : t('Nie')}`, margin: [0, 0, 0, 1] });
+  if (nst.p42_5) content.push({ text: `${t('Art. 42 ust. 5')}: ${t('Tak')}`, margin: [0, 0, 0, 1] });
 
   for (let pojazd of nst.pojazdy) {
     content.push({ text: t('Nowy środek transportu'), bold: true, margin: [0, 3, 0, 2] });
@@ -1438,13 +1427,14 @@ function generatePdfWithPdfMake(action = 'download') {
     if (p2kFullContent) docDefinition.content.push(pdfBox(p2kFullContent));
 
     // Warunki transakcji
-    if (warunkiData) docDefinition.content.push(pdfBox(pdfRenderWarunkiTransakcji(warunkiData)));
+    const warunkiContent = pdfRenderWarunkiTransakcji(warunkiData);   // null, gdy nic do pokazania
+    if (warunkiContent) docDefinition.content.push(pdfBox(warunkiContent));
 
-    // Adnotacje
-    if (adnotacjeData) docDefinition.content.push(pdfBox(pdfRenderAdnotacje(adnotacjeData)));
-
-    // Nowe środki transportu
-    if (adnotacjeData?.noweSrodkiTransportu) docDefinition.content.push(pdfBox(pdfRenderNoweSrodki(adnotacjeData)));
+    // Adnotacje i nowe środki transportu — tylko gdy jest coś na „tak" (null = brak sekcji)
+    const adnotacjeContent = pdfRenderAdnotacje(adnotacjeData);
+    if (adnotacjeContent) docDefinition.content.push(pdfBox(adnotacjeContent));
+    const noweSrodkiContent = pdfRenderNoweSrodki(adnotacjeData);
+    if (noweSrodkiContent) docDefinition.content.push(pdfBox(noweSrodkiContent));
 
     // Faktury zaliczkowe
     if (faData.fakturyZaliczkowe.length > 0) docDefinition.content.push(pdfBox(pdfRenderFakturyZaliczkowe(faData)));
@@ -1531,11 +1521,8 @@ if (unknownElements.length > 0) {
 // ============================================================================
 // WIDOK UPROSZCZONY / PEŁNY
 // ============================================================================
-function toggleViewMode(showFull) {
-  document.querySelectorAll('.invoice-container').forEach(container => {
-    container.classList.toggle('simplified', !showFull);
-  });
-}
+// toggleViewMode (przełącznik „Wszystkie sekcje") usunięty w v1.9.1: wartości „nie" nie są
+// już pokazywane w ogóle, więc widok uproszczony nie miał czego chować.
 
 function toggleRowDetails(show) {
   document.getElementById('pages').classList.toggle('hide-row-details', !show);

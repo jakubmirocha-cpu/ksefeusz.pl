@@ -637,10 +637,8 @@
   text-decoration: underline;
 }
 
-/* ===== WIDOK UPROSZCZONY / PEŁNY ===== */
-.invoice-container.simplified .hide-in-simplified {
-  display: none !important;
-}
+/* Widok uproszczony / pełny (.simplified, .hide-in-simplified) usunięty w v1.9.1 —
+   wartości „nie" nie są pokazywane w ogóle, przełącznik nie miał czego chować. */
 
 /* Poprawka dla ikon kontaktowych - wyrównanie w linii */
 .panel .col div[style*="display: flex"] i,
@@ -700,10 +698,6 @@
     visibility: visible !important;
   }
 
-  /* ZAWSZE DRUKUJ PEŁNĄ FAKTURĘ — niezależnie od trybu widoku uproszczonego */
-  .invoice-container.simplified .hide-in-simplified {
-    display: block !important;
-  }
   /* Dodatkowe info dla wierszy: respektuj wybór użytkownika — jeśli ukryte, nie drukuj */
 
   /* USTAWIENIA DLA FAKTURY */

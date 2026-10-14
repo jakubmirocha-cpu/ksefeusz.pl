@@ -248,7 +248,7 @@ function formatPrice(value, forPdf = false) {
 // Wartość wyliczoną (liczbę) zamieniamy na tekst przez toFixed(maxMiejsc) — przy okazji
 // znika szum obliczeń typu 1,1 − 1 = 0,1000000000009.
 // Separator tysięcy jak w formatPrice: w HTML encja &nbsp;, w PDF znak U+00A0.
-function formatDziesietna(value, minMiejsc, maxMiejsc, forPdf = false) {
+function formatDziesietna(value, minMiejsc, maxMiejsc, forPdf = false, separatorTysiecy = true) {
   if (value === undefined || value === null || value === '') return '';
   const s = typeof value === 'number'
     ? (isFinite(value) ? value.toFixed(maxMiejsc) : '')
@@ -261,7 +261,8 @@ function formatDziesietna(value, minMiejsc, maxMiejsc, forPdf = false) {
   while (ulamek.length < minMiejsc) ulamek += '0';
   if (/^0+$/.test(calk) && /^0*$/.test(ulamek)) znak = '';  // „-0,00" → „0,00"
   const sep = forPdf ? ' ' : '&nbsp;';
-  return znak + calk.replace(/\B(?=(\d{3})+(?!\d))/g, sep) + (ulamek ? ',' + ulamek : '');
+  const calkTekst = separatorTysiecy ? calk.replace(/\B(?=(\d{3})+(?!\d))/g, sep) : calk;
+  return znak + calkTekst + (ulamek ? ',' + ulamek : '');
 }
 
 // Cena jednostkowa: P_9A, P_9B, P_10 (FA(3)), P_9AZ (zamówienie), P_7 (RR).
@@ -289,8 +290,9 @@ function formatLiczbaXml(value) {
 
 // Procent bez „%": z XML — jak w pliku, bez zbędnych zer („19.00" → „19", „33.333333"
 // zostaje); wyliczony (liczba, np. rabat) — jedno miejsce po przecinku („10.0" → „10").
+// Bez separatora tysięcy: wynik jest ten sam w HTML i w PDF (inaczej PDF dostałby „&nbsp;").
 function formatProcent(value) {
-  return formatDziesietna(typeof value === 'number' ? Number(value.toFixed(1)) : value, 0, 1);
+  return formatDziesietna(typeof value === 'number' ? Number(value.toFixed(1)) : value, 0, 1, false, false);
 }
 
 // Czy wartość z XML jest liczbą różną od zera. Do v1.9.0 dopiski wiersza sprawdzały

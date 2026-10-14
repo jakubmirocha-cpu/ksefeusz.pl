@@ -225,14 +225,15 @@ function renderPodmiotHTML(podmiot, tytul) {
   if (podmiot.kodUE && podmiot.nrVatUE) gridItems.push({html: `<span><strong>${t('VAT UE')}:</strong> ${podmiot.kodUE} ${podmiot.nrVatUE}</span>`});
   if (podmiot.kodKrajuId && podmiot.nrID) gridItems.push({html: `<span><strong>${t('ID zagraniczny')}:</strong> ${podmiot.kodKrajuId} ${podmiot.nrID}</span>`});
   if (podmiot.brakID) gridItems.push({html: `<span><em>${t('bez identyfikatora podatkowego')}</em></span>`});
-  if (podmiot.jst) gridItems.push({html: `<span>JST: <strong>${podmiot.jst === "1" ? t('jednostka podrzędna') : t('nie')}</strong></span>`, hide: podmiot.jst !== "1"});
-  if (podmiot.gv) gridItems.push({html: `<span>GV: <strong>${podmiot.gv === "1" ? t('członek grupy VAT') : t('nie')}</strong></span>`, hide: podmiot.gv !== "1"});
+  // JST i GV tylko przy „tak" — wartości oznaczającej brak nie pokazujemy (v1.9.1)
+  if (podmiot.jst === "1") gridItems.push({html: `<span>JST: <strong>${t('jednostka podrzędna')}</strong></span>`});
+  if (podmiot.gv === "1") gridItems.push({html: `<span>GV: <strong>${t('członek grupy VAT')}</strong></span>`});
   if (podmiot.status) gridItems.push({html: `<span><strong>${t('Status')}:</strong> ${t(taxpayerStatusMap[podmiot.status]) || podmiot.status}</span>`});
   if (podmiot.udzial) gridItems.push({html: `<span><strong>${t('Udział')}:</strong> ${formatProcent(podmiot.udzial)}%</span>`});
 
   if (gridItems.length > 0) {
     html += '<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 1px; font-size: 9px;">';
-    html += gridItems.map(item => `<div${item.hide ? ' class="hide-in-simplified"' : ''} style="white-space: normal;">${item.html}</div>`).join('');
+    html += gridItems.map(item => `<div style="white-space: normal;">${item.html}</div>`).join('');
     html += '</div>';
   }
 
@@ -969,10 +970,10 @@ function renderWarunkiTransakcjiHTML(w) {
     hasContent = true;
   }
 
-  // Podmiot pośredniczący (transakcja łańcuchowa)
-  if (w.podmiotPosredniczacy !== null) {
-    const positive = w.podmiotPosredniczacy;
-    html += `<div class="info-item${positive ? '' : ' hide-in-simplified'}"><span class="info-label">${t('Transakcja łańcuchowa')}:</span> ${positive ? t('Tak (podmiot pośredniczący)') : t('Nie')}</div>`;
+  // Podmiot pośredniczący (transakcja łańcuchowa) — tylko „tak". Do v1.9.0 warunek
+  // `!== null` przepuszczał też false, więc „Nie" stało nawet bez tego pola w XML.
+  if (w.podmiotPosredniczacy) {
+    html += `<div class="info-item"><span class="info-label">${t('Transakcja łańcuchowa')}:</span> ${t('Tak (podmiot pośredniczący)')}</div>`;
     hasContent = true;
   }
 
@@ -1062,78 +1063,38 @@ function renderWarunkiTransakcjiHTML(w) {
   return hasContent ? html : "";
 }
 
+// Adnotacje — tylko te na „tak" (zasada „brak nie jest informacją", decyzja Jakuba
+// 2026-10-13). Gdy żadnej nie ma, sekcji nie ma. Do v1.9.0 HTML chował sekcję z samymi
+// „nie" tylko w widoku uproszczonym, a PDF pokazywał wszystkie „Nie" zawsze.
 function renderAdnotacjeHTML(a) {
   if (!a) return '';
 
-  let innerHtml = '';
-  let hasContent = false;
-  let hasPositive = false;
+  const pozycje = [];
+  const tak = (etykieta, wartosc = t('Tak')) =>
+    pozycje.push(`<div class="info-item">${etykieta}: <span class="info-label">${wartosc}</span></div>`);
 
-  // Podstawowe adnotacje
-  if (a.p16) {
-    const pos = a.p16 === "1";
-    if (pos) hasPositive = true;
-    innerHtml += `<div class="info-item">${t('Metoda kasowa')}: <span class="info-label">${pos ? t('Tak') : t('Nie')}</span></div>`;
-    hasContent = true;
-  }
-  if (a.p17) {
-    const pos = a.p17 === "1";
-    if (pos) hasPositive = true;
-    innerHtml += `<div class="info-item">${t('Samofakturowanie')}: <span class="info-label">${pos ? t('Tak') : t('Nie')}</span></div>`;
-    hasContent = true;
-  }
-  if (a.p18) {
-    const pos = a.p18 === "1";
-    if (pos) hasPositive = true;
-    innerHtml += `<div class="info-item">${t('Odwrotne obciążenie')}: <span class="info-label">${pos ? t('Tak') : t('Nie')}</span></div>`;
-    hasContent = true;
-  }
-  if (a.p18a) {
-    const pos = a.p18a === "1";
-    if (pos) hasPositive = true;
-    innerHtml += `<div class="info-item">${t('Mechanizm podzielonej płatności')}: <span class="info-label">${pos ? t('Tak') : t('Nie')}</span></div>`;
-    hasContent = true;
-  }
-  if (a.p23) {
-    const pos = a.p23 === "1";
-    if (pos) hasPositive = true;
-    innerHtml += `<div class="info-item">${t('Procedura uproszczona WE')}: <span class="info-label">${pos ? t('Tak') : t('Nie')}</span></div>`;
-    hasContent = true;
+  if (a.p16 === "1") tak(t('Metoda kasowa'));
+  if (a.p17 === "1") tak(t('Samofakturowanie'));
+  if (a.p18 === "1") tak(t('Odwrotne obciążenie'));
+  if (a.p18a === "1") tak(t('Mechanizm podzielonej płatności'));
+  if (a.p23 === "1") tak(t('Procedura uproszczona WE'));
+
+  if (a.zwolnienie && a.zwolnienie.p19) {
+    const podstawa = a.zwolnienie.p19a || a.zwolnienie.p19b || a.zwolnienie.p19c;
+    tak(t('Zwolnienie'), `${t('Tak')} (${podstawa || t('brak podstawy')})`);
   }
 
-  // Zwolnienie
-  if (a.zwolnienie) {
-    if (a.zwolnienie.p19) {
-      hasPositive = true;
-      let podstawa = a.zwolnienie.p19a || a.zwolnienie.p19b || a.zwolnienie.p19c;
-      innerHtml += `<div class="info-item">${t('Zwolnienie')}: <span class="info-label">${t('Tak')} (${podstawa || t('brak podstawy')})</span></div>`;
-      hasContent = true;
-    } else if (a.zwolnienie.p19n) {
-      innerHtml += `<div class="info-item">${t('Zwolnienie')}: <span class="info-label">${t('Nie dotyczy')}</span></div>`;
-      hasContent = true;
-    }
+  if (a.proceduraMarzy && a.proceduraMarzy.wystepuje) {
+    const typy = [];
+    if (a.proceduraMarzy.biuraPodrozy) typy.push(t("biura podróży"));
+    if (a.proceduraMarzy.towaryUzywane) typy.push(t("towary używane"));
+    if (a.proceduraMarzy.dzielaSztuki) typy.push(t("dzieła sztuki"));
+    if (a.proceduraMarzy.antyki) typy.push(t("kolekcjonerskie/antyki"));
+    tak(t('Procedura marży'), `${t('Tak')} (${typy.join(', ')})`);
   }
 
-  // Procedura marży
-  if (a.proceduraMarzy) {
-    if (a.proceduraMarzy.wystepuje) {
-      hasPositive = true;
-      let typy = [];
-      if (a.proceduraMarzy.biuraPodrozy) typy.push(t("biura podróży"));
-      if (a.proceduraMarzy.towaryUzywane) typy.push(t("towary używane"));
-      if (a.proceduraMarzy.dzielaSztuki) typy.push(t("dzieła sztuki"));
-      if (a.proceduraMarzy.antyki) typy.push(t("kolekcjonerskie/antyki"));
-      innerHtml += `<div class="info-item">${t('Procedura marży')}: <span class="info-label">${t('Tak')} (${typy.join(', ')})</span></div>`;
-      hasContent = true;
-    } else if (a.proceduraMarzy.brak) {
-      innerHtml += `<div class="info-item">${t('Procedura marży')}: <span class="info-label">${t('Nie')}</span></div>`;
-      hasContent = true;
-    }
-  }
-
-  if (!hasContent) return '';
-  const simplifiedClass = hasPositive ? '' : ' hide-in-simplified';
-  return `<div class="additional-info${simplifiedClass}"><h2>${t('Adnotacje')}</h2><div class="info-grid">${innerHtml}</div></div>`;
+  if (!pozycje.length) return '';
+  return `<div class="additional-info"><h2>${t('Adnotacje')}</h2><div class="info-grid">${pozycje.join('')}</div></div>`;
 }
 
 function renderNoweSrodkiHTML(a) {
@@ -1141,14 +1102,13 @@ function renderNoweSrodkiHTML(a) {
 
   const nst = a.noweSrodkiTransportu;
 
-  if (nst.p22n) {
-    return `<div class="additional-info hide-in-simplified"><h2>${t('Nowe środki transportu')}</h2><div class="info-grid"><div class="info-item" style="grid-column: span 3;">${t('Wewnątrzwspólnotowa dostawa nowych środków transportu')}: <span class="info-label">${t('Nie dotyczy')}</span></div></div></div>`;
-  }
+  // P_22N („brak wewnątrzwspólnotowej dostawy nowych środków transportu") — nie pokazujemy
+  if (nst.p22n) return '';
 
   let html = `<div class="additional-info"><h2>${t('Nowe środki transportu')}</h2><div class="info-grid">`;
 
-  if (nst.p42_5 !== undefined) {
-    html += `<div class="info-item"><span class="info-label">${t('Art. 42 ust. 5')}</span> ${nst.p42_5 ? t('Tak') : t('Nie')}</div>`;
+  if (nst.p42_5) {
+    html += `<div class="info-item"><span class="info-label">${t('Art. 42 ust. 5')}</span> ${t('Tak')}</div>`;
   }
 
   for (let pojazd of nst.pojazdy) {
@@ -2101,8 +2061,7 @@ if (faData.nrFaKorygowany) {
 
   // Wstawienie do strony
   const container = document.createElement("div");
-  const isFullView = document.getElementById('viewToggle')?.checked;
-  container.className = "invoice-container" + (isFullView ? "" : " simplified");
+  container.className = "invoice-container";
   container.innerHTML = containerContent;
   document.getElementById("pages").appendChild(container);
 
@@ -2313,17 +2272,18 @@ function renderRRPaymentInfoHTML(pl) {
   }
 
   // Ten sam komplet pól dla obu rachunków (do v1.8.7 rachunek nabywcy nie miał SWIFT-u
-  // ani opisu). Rachunek nabywcy jest informacyjny — w widoku uproszczonym go nie ma.
-  const rachunek = (r, etykieta, tylkoPelny) => {
+  // ani opisu). Do v1.9.0 rachunek nabywcy znikał w widoku uproszczonym — przełącznik
+  // „Wszystkie sekcje" usunięty w v1.9.1, rachunek jest daną z XML, więc stoi zawsze.
+  const rachunek = (r, etykieta) => {
     let h = `<strong>${etykieta}:</strong> <span class="payment-nrb">${formatNRB(r.nrRB)}</span>`;
     if (r.nazwaBanku) h += ` <small>(${r.nazwaBanku})</small>`;
     h += '<br>';
     if (r.swift) h += `<small>SWIFT: ${r.swift}</small><br>`;
     if (r.opis) h += `<small>${r.opis}</small><br>`;
-    return tylkoPelny ? `<span class="hide-in-simplified">${h}</span>` : h;
+    return h;
   };
-  for (const r of pl.rachunkiRolnika) html += rachunek(r, 'Rachunek rolnika', false);
-  for (const r of pl.rachunkiNabywcy) html += rachunek(r, 'Rachunek nabywcy', true);
+  for (const r of pl.rachunkiRolnika) html += rachunek(r, 'Rachunek rolnika');
+  for (const r of pl.rachunkiNabywcy) html += rachunek(r, 'Rachunek nabywcy');
 
   if (pl.ipksef) html += `<small>IPKSeF: ${pl.ipksef}</small><br>`;
   if (pl.linkDoPlatnosci) html += `<small>Link do płatności: ${linkDoPlatnosciHTML(pl.linkDoPlatnosci)}</small><br>`;
@@ -2602,8 +2562,7 @@ function renderRRDokument(xml, fileName, xmlContent) {
 
   // ===== WSTAWIENIE DO STRONY =====
   const container = document.createElement("div");
-  const isFullView = document.getElementById('viewToggle') && document.getElementById('viewToggle').checked;
-  container.className = "invoice-container" + (isFullView ? "" : " simplified");
+  container.className = "invoice-container";
   container.innerHTML = c;
   document.getElementById("pages").appendChild(container);
 

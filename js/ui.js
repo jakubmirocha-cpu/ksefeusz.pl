@@ -97,7 +97,6 @@
       if (!I18N_LANGS.some(j => j.code === el.value)) { odmowa('nieznany język', el); return; }
       changeInvoiceLang(el.value);
     },
-    'view-mode': el => toggleViewMode(el.checked),
     // Odwrócona logika jest celowa: zaznaczony przełącznik = szczegóły UKRYTE.
     'row-details': el => toggleRowDetails(!el.checked)
   };
