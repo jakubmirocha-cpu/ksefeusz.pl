@@ -715,6 +715,15 @@ function pdfRenderZalacznik(zalacznikData) {
   return { stack: content, margin: [0, 0, 0, 4] };
 }
 
+// Tekst z XML w jednej linii, tak jak pokazuje go HTML (white-space: normal): znaki
+// końca linii, tabulatory i ciągi spacji → jedna spacja. pdfmake łamie linię na każdym
+// "\n" (także z encji &#10; i z wcięć ładnie sformatowanego pliku) oraz na U+0085,
+// U+2028, U+2029, więc stopka w PDF łamała się tam, gdzie w podglądzie stał jeden
+// akapit (zgłoszenie Jakuba z testów 1.9.1). Spacja nierozdzielająca (U+00A0) zostaje.
+function jednaLinia(v) {
+  return v ? String(v).replace(/[ \t\n\r\f\v\u0085\u2028\u2029]+/g, ' ').trim() : v;
+}
+
 function pdfRenderFooter(stopkaData) {
   if (!stopkaData) return null;
 
@@ -722,14 +731,14 @@ function pdfRenderFooter(stopkaData) {
 
   if (stopkaData.informacje && stopkaData.informacje.length > 0) {
     for (let info of stopkaData.informacje) {
-      if (info.stopkaFaktury) content.push({ text: info.stopkaFaktury, margin: [0, 0, 0, 2] });
+      if (info.stopkaFaktury) content.push({ text: jednaLinia(info.stopkaFaktury), margin: [0, 0, 0, 2] });
     }
   }
 
   if (stopkaData.rejestry && stopkaData.rejestry.length > 0) {
     for (let rej of stopkaData.rejestry) {
       const rows = [];
-      if (rej.pelnaNazwa) rows.push([t('Pełna nazwa') + ':', rej.pelnaNazwa]);
+      if (rej.pelnaNazwa) rows.push([t('Pełna nazwa') + ':', jednaLinia(rej.pelnaNazwa)]);
       if (rej.krs) rows.push(['KRS:', rej.krs]);
       if (rej.regon) rows.push(['REGON:', rej.regon]);
       if (rej.bdo) rows.push(['BDO:', rej.bdo]);
@@ -782,6 +791,11 @@ function pdfSectionHeader(title, topMargin) {
   };
 }
 
+// Odstęp pod każdym blokiem PDF (podmioty, dane faktury, tabele, sekcje). Do v1.9.1
+// 4 pt — po zniknięciu wartości „nie" (adnotacje) faktura zrobiła się krótsza i za
+// ciasna (zgłoszenie Jakuba z testów 1.9.1: „ma być skompresowane, ale mniej").
+const PDF_ODSTEP = 6;
+
 function pdfBox(content, breakable) {
   const items = Array.isArray(content) ? content : [content];
   const box = {
@@ -794,7 +808,7 @@ function pdfBox(content, breakable) {
       paddingTop: function() { return 2; },
       paddingBottom: function() { return 2; }
     },
-    margin: [0, 0, 0, 4]
+    margin: [0, 0, 0, PDF_ODSTEP]
   };
   if (!breakable) box.unbreakable = true;
   return box;
@@ -824,7 +838,7 @@ function pdfTwoBox(leftContent, rightContent) {
       paddingBottom: function() { return 3; }
     },
     unbreakable: true,
-    margin: [0, 0, 0, 4]
+    margin: [0, 0, 0, PDF_ODSTEP]
   };
 }
 
@@ -1056,7 +1070,7 @@ function pdfVatHeaderConsistencyCheck(faData) {
       paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 6, paddingBottom: () => 6
     },
     unbreakable: true,
-    margin: [0, 0, 0, 4]
+    margin: [0, 0, 0, PDF_ODSTEP]
   };
 }
 
@@ -1271,13 +1285,13 @@ function generatePdfWithPdfMake(action = 'download') {
         ]]
       },
       layout: 'noBorders',
-      margin: [0, 0, 0, 1]
+      margin: [0, 0, 0, 3]
     });
 
     // Linia rozdzielająca + metadane KSeF
     docDefinition.content.push({
       canvas: [{ type: 'line', x1: 0, y1: 0, x2: 545, y2: 0, lineWidth: 0.5, lineColor: '#bdc3c7' }],
-      margin: [0, 0, 0, 2]
+      margin: [0, 0, 0, 3]
     });
     let metaItems = [];
     if (isValidKSeF) metaItems.push(`${t('Nr KSeF')}: ${ksefNumber}`);
@@ -1285,7 +1299,7 @@ function generatePdfWithPdfMake(action = 'download') {
     else metaItems.push(t('brak numeru KSeF w nazwie pliku'));
     if (naglowekData?.systemInfo) metaItems.push(`${t('System')}: ${naglowekData.systemInfo}`);
     if (naglowekData?.dataWytworzenia) metaItems.push(`${t('Wytworzono')}: ${formatDataCzas(naglowekData.dataWytworzenia)}`);
-    docDefinition.content.push({ text: metaItems.join('  ·  '), fontSize: 7, color: '#95a5a6', margin: [0, 0, 0, 4] });
+    docDefinition.content.push({ text: metaItems.join('  ·  '), fontSize: 7, color: '#95a5a6', margin: [0, 0, 0, 12] });
 
     // Sprzedawca i nabywca
     docDefinition.content.push(pdfTwoBox(
@@ -1357,7 +1371,7 @@ function generatePdfWithPdfMake(action = 'download') {
             layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 12, paddingTop: () => 1, paddingBottom: () => 1 }
           }
         ],
-        margin: [0, 0, 0, 4]
+        margin: [0, 0, 0, PDF_ODSTEP]
       });
     }
 
@@ -1389,7 +1403,7 @@ function generatePdfWithPdfMake(action = 'download') {
         vLineColor: () => '#aaaaaa',
         paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => 3, paddingBottom: () => 3
       },
-      margin: [0, 0, 0, 4]
+      margin: [0, 3, 0, 6]
     });
 
     // Podsumowanie VAT - wyrównane do prawej. Bez danych (brak P_13/P_14, P_15 = 0)
@@ -1401,7 +1415,7 @@ function generatePdfWithPdfMake(action = 'download') {
         { width: '*', text: '' },
         { width: vatSummaryHasPln(faData) ? '58%' : '45%', stack: [pdfVatSummary(faData)] }
       ],
-      margin: [0, 0, 0, 4]
+      margin: [0, 0, 0, 10]
     });
 
     // Walidacja spójności nagłówka ΣP_13+ΣP_14 vs P_15 (tylko przy niezgodności)
@@ -2283,7 +2297,7 @@ function pdfRRHeaderConsistencyCheck(rrData) {
       paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 6, paddingBottom: () => 6
     },
     unbreakable: true,
-    margin: [0, 0, 0, 4]
+    margin: [0, 0, 0, PDF_ODSTEP]
   };
 }
 
@@ -2456,12 +2470,12 @@ function generateRRPdfWithPdfMake(action = 'download') {
         ]]
       },
       layout: 'noBorders',
-      margin: [0, 0, 0, 1]
+      margin: [0, 0, 0, 3]
     });
 
     docDefinition.content.push({
       canvas: [{ type: 'line', x1: 0, y1: 0, x2: 545, y2: 0, lineWidth: 0.5, lineColor: '#bdc3c7' }],
-      margin: [0, 0, 0, 2]
+      margin: [0, 0, 0, 3]
     });
 
     const metaItems = [];
@@ -2472,7 +2486,7 @@ function generateRRPdfWithPdfMake(action = 'download') {
     if (naglowekData && naglowekData.dataWytworzenia) {
       metaItems.push('Wytworzono: ' + formatDataCzas(naglowekData.dataWytworzenia));
     }
-    docDefinition.content.push({ text: metaItems.join('  ·  '), fontSize: 7, color: '#95a5a6', margin: [0, 0, 0, 4] });
+    docDefinition.content.push({ text: metaItems.join('  ·  '), fontSize: 7, color: '#95a5a6', margin: [0, 0, 0, 12] });
 
     // Podmioty — nagłówki z kwalifikatorem roli
     docDefinition.content.push(pdfTwoBox(
@@ -2528,7 +2542,7 @@ function generateRRPdfWithPdfMake(action = 'download') {
             layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 12, paddingTop: () => 1, paddingBottom: () => 1 }
           }
         ],
-        margin: [0, 0, 0, 4]
+        margin: [0, 0, 0, PDF_ODSTEP]
       });
     }
 
@@ -2557,13 +2571,13 @@ function generateRRPdfWithPdfMake(action = 'download') {
           vLineColor: () => '#aaaaaa',
           paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => 3, paddingBottom: () => 3
         },
-        margin: [0, 0, 0, 2]
+        margin: [0, 3, 0, 2]
       });
       // Skrót ZZP jest standardem w wizualizacjach KSeF, ale nie jest powszechnie
       // znany — rozwijamy go pod tabelą, zamiast rozpychać nagłówki kolumn.
       docDefinition.content.push({
         text: '* ZZP — zryczałtowany zwrot podatku',
-        fontSize: 6.5, italics: true, color: '#7f8c8d', margin: [0, 0, 0, 4]
+        fontSize: 6.5, italics: true, color: '#7f8c8d', margin: [0, 0, 0, 6]
       });
     }
 
@@ -2574,12 +2588,12 @@ function generateRRPdfWithPdfMake(action = 'download') {
           { width: '*', text: '' },
           { width: '72%', stack: [pdfRRSummary(rrData)] }
         ],
-        margin: [0, 0, 0, 2]
+        margin: [0, 0, 0, rrData.naleznoscSlownie ? 2 : 10]
       });
       if (rrData.naleznoscSlownie) {
         docDefinition.content.push({
           text: `Słownie: ${rrData.naleznoscSlownie}`,
-          fontSize: 7.5, italics: true, color: '#546e7a', alignment: 'right', margin: [0, 0, 0, 4]
+          fontSize: 7.5, italics: true, color: '#546e7a', alignment: 'right', margin: [0, 0, 0, 10]
         });
       }
     }
