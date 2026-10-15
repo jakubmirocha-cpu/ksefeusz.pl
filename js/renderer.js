@@ -323,7 +323,7 @@ function podmiotTrescHTML(podmiot) {
   if (podmiot.status) gridItems.push({html: `<span><strong>${t('Status')}:</strong> ${t(taxpayerStatusMap[podmiot.status]) || podmiot.status}</span>`});
 
   if (gridItems.length > 0) {
-    html += '<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 1px; font-size: 9px;">';
+    html += '<div class="podmiot-siatka">';
     html += gridItems.map(item => `<div style="white-space: normal;">${item.html}</div>`).join('');
     html += '</div>';
   }
@@ -336,7 +336,7 @@ function podmiotTrescHTML(podmiot) {
       if (kontakt.emaile.length > 0) linie.push(`<span><i class="fas fa-envelope"></i> ${kontakt.emaile.join(', ')}</span>`);
       if (kontakt.telefony.length > 0) linie.push(`<span><i class="fas fa-phone"></i> ${kontakt.telefony.join(', ')}</span>`);
       if (linie.length > 0) {
-        kontaktyHtml += `<div style="display: flex; gap: 3px; flex-wrap: wrap; margin-top: 1px; font-size: 9px;">${linie.join('')}</div>`;
+        kontaktyHtml += `<div class="podmiot-kontakt">${linie.join('')}</div>`;
       }
     }
     html += kontaktyHtml;
@@ -423,7 +423,7 @@ function renderPodmiot3HTML(p3Data, przed) {
   if (p3Data.idNabywcy) gridItems.push(`<span><strong>${t('ID nabywcy')}:</strong> ${p3Data.idNabywcy}</span>`);
 
   if (gridItems.length > 0) {
-    html += '<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 1px; font-size: 9px;">';
+    html += '<div class="podmiot-siatka">';
     html += gridItems.join('');
     html += '</div>';
   }
@@ -431,7 +431,7 @@ function renderPodmiot3HTML(p3Data, przed) {
   if (p3Data.kontakty && p3Data.kontakty.length > 0) {
     for (const kontakt of p3Data.kontakty) {
       if (kontakt.emaile.length > 0 || kontakt.telefony.length > 0) {
-        html += '<div style="display: flex; gap: 3px; flex-wrap: wrap; margin-top: 1px; font-size: 9px;">';
+        html += '<div class="podmiot-kontakt">';
         if (kontakt.emaile.length > 0) html += `<span><i class="fas fa-envelope"></i> ${kontakt.emaile.join(', ')}</span>`;
         if (kontakt.telefony.length > 0) html += `<span><i class="fas fa-phone"></i> ${kontakt.telefony.join(', ')}</span>`;
         html += '</div>';
@@ -1278,7 +1278,7 @@ function renderDodatkoweInformacjeHTML(faData) {
         chunks.push(sortedKlucze.slice(i, i + MAX_COLUMNS_PER_ROW));
       }
 
-      html += `<table style="width:100%; border-collapse:collapse; font-size:9px;">`;
+      html += `<table class="opisy-wierszy">`;
 
       // Dla każdej grupy kolumn tworzymy osobny fragment tabeli
       for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
@@ -1286,9 +1286,9 @@ function renderDodatkoweInformacjeHTML(faData) {
 
         // Nagłówek dla tej grupy
         html += '<thead><tr>';
-        html += `<th style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px; background:#ecf0f1;">${t('Nr wiersza')}</th>`;
+        html += `<th>${t('Nr wiersza')}</th>`;
         for (let klucz of chunkKlucze) {
-          html += `<th style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px; background:#ecf0f1;">${klucz}</th>`;
+          html += `<th>${klucz}</th>`;
         }
         html += '</tr></thead>';
 
@@ -1305,7 +1305,7 @@ function renderDodatkoweInformacjeHTML(faData) {
           }
 
           html += '<tr>';
-          html += `<td style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px; font-weight:bold; text-align:center;">${nr}</td>`;
+          html += `<td class="nr">${nr}</td>`;
 
           for (let klucz of chunkKlucze) {
             const wartosci = opisyMap.get(klucz);
@@ -1314,7 +1314,7 @@ function renderDodatkoweInformacjeHTML(faData) {
             // „00123" → „123,00" (rok, kod, numer, liczba sztuk).
             const wyswietlanaWartosc = wartosci ? wartosci.join(', ') : '—';
 
-            html += `<td style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px;">${wyswietlanaWartosc}</td>`;
+            html += `<td>${wyswietlanaWartosc}</td>`;
           }
 
           html += '</tr>';
@@ -1323,7 +1323,7 @@ function renderDodatkoweInformacjeHTML(faData) {
 
         // Dodaj odstęp między grupami
         if (chunkIndex < chunks.length - 1) {
-          html += '<tr><td colspan="' + (chunkKlucze.length + 1) + '" style="padding:1px;"></td></tr>';
+          html += '<tr class="odstep"><td colspan="' + (chunkKlucze.length + 1) + '"></td></tr>';
         }
       }
 
@@ -1331,7 +1331,7 @@ function renderDodatkoweInformacjeHTML(faData) {
 
       // Informacja o podziale
       if (chunks.length > 1) {
-        html += '<p style="font-size:8px; color:#666; margin-top:2px; font-style:italic;">';
+        html += '<p class="nota-podzialu">';
         html += `↕️ ${t('Tabela została podzielona na {n} części ze względu na dużą liczbę etykiet ({k}).', { n: chunks.length, k: sortedKlucze.length })}`;
         html += '</p>';
       }
@@ -1753,7 +1753,7 @@ function addPaymentQR(qrId, amount, nrb, nip, recipientName, title) {
 // wizualizacja jest w języku oryginału faktury i nota nie ma o czym informować.
 function translationNoteHTML() {
   if (currentLang === 'pl') return '';
-  return `<div style="text-align:center; margin-top:4px; font-size:9px; color:#95a5a6; font-style:italic;">* ${t('Tłumaczeniu podlegają jedynie statyczne elementy szablonu dokumentu (etykiety). Treść merytoryczna faktury pozostaje w języku oryginalnym.')}</div>`;
+  return `<div class="nota-tlumaczenia">* ${t('Tłumaczeniu podlegają jedynie statyczne elementy szablonu dokumentu (etykiety). Treść merytoryczna faktury pozostaje w języku oryginalnym.')}</div>`;
 }
 
 // ============================================================================
@@ -1958,7 +1958,7 @@ function render(xml, fileName, xmlContent) {
           <div class="unknown-elements-list">${elementsHtml}</div>
         </div>`)}
       ${translationNoteHTML()}
-      <div style="text-align:center; margin-top:6px; font-size:10px; color:#7f8c8d;">
+      <div class="podpis-aplikacji">
         ${t('KSeFeusz.pl - darmowy wizualizator faktur ustrukturyzowanych KSeF wersja {v}', { v: APP_VERSION })}
       </div>
     `;
@@ -1966,7 +1966,7 @@ function render(xml, fileName, xmlContent) {
     containerContent += `
       ${sekcjaWeryfikacjiHTML(qrContainerId)}
       ${translationNoteHTML()}
-      <div style="text-align:center; margin-top:6px; font-size:10px; color:#7f8c8d;">
+      <div class="podpis-aplikacji">
         ${t('KSeFeusz.pl - darmowy wizualizator faktur ustrukturyzowanych KSeF wersja {v}', { v: APP_VERSION })}
       </div>
     `;
@@ -2386,7 +2386,7 @@ function renderRRDokument(xml, fileName, xmlContent) {
   } else {
     c += sekcjaWeryfikacjiHTML(qrContainerId);
   }
-  c += `<div style="text-align:center; margin-top:6px; font-size:10px; color:#7f8c8d;">
+  c += `<div class="podpis-aplikacji">
     KSeFeusz.pl - darmowy wizualizator faktur ustrukturyzowanych KSeF wersja ${APP_VERSION}
   </div>`;
 

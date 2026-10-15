@@ -36,6 +36,11 @@
 }
 
 /* ===== STYLE FAKTURY ===== */
+/* Skala pisma (v1.9.3) — tylko pięć rozmiarów: 9 drobny druk (meta, dopiski, podpisy),
+   10 tabele i dane dodatkowe podmiotów, 11 treść (podmioty, pary, sekcje), 13 nagłówki sekcji,
+   20 numer faktury. Wyjątek: kwota do zapłaty (16) — wyróżnienie, jak 12 pt w PDF.
+   Do v1.9.2 było 10 rozmiarów w CSS i 7 w stylach w renderer.js; dane podmiotów miały 9–10 px
+   (najdrobniejsze, a najczęściej czytane), stopka 11 px (większa od treści). */
 /* Nagłówek — od v1.9.2 układ jak w PDF: rodzaj i numer po lewej, daty i waluta po prawej,
    pod linią numer KSeF czytelnym krojem, system i data wytworzenia drobnym drukiem. */
 .invoice-container header {
@@ -61,12 +66,12 @@
 .naglowek-rodzaj { font-size: 13px; font-weight: 600; color: #1a5276; }
 .naglowek-podtytul { font-size: 9px; color: #95a5a6; margin-top: 2px; }
 .naglowek-daty { text-align: right; font-size: 11px; color: #2c3e50; line-height: 1.45; white-space: nowrap; }
-.naglowek-daty .naglowek-waluta { font-size: 10px; color: #7f8c8d; }
+.naglowek-daty .naglowek-waluta { font-size: 9px; color: #7f8c8d; }
 .naglowek-meta { font-size: 9px; color: #7f8c8d; margin-bottom: 10px; }
 .naglowek-meta .naglowek-ksef { font-size: 11px; color: #2c3e50; }
 
 .invoice-container h2 {
-  font-size: 14px;
+  font-size: 13px;
   margin: 0 0 4px 0;
   border-bottom: 1px solid #bdc3c7;
   padding-bottom: 4px;
@@ -75,7 +80,7 @@
 }
 
 .section {
-  font-size: 10px;
+  font-size: 11px;
   margin-bottom: 5px;
 }
 
@@ -204,9 +209,9 @@
 .kwota-wiersz { display: contents; }
 .kwota-wiersze { align-items: baseline; }
 .kwota-glowna > div { font-weight: 700; color: #1a5276; padding-top: 3px; }
-.kwota-glowna > div:first-child { font-size: 12px; }   /* etykieta bywa długa (korekta zaliczki) */
+.kwota-glowna > div:first-child { font-size: 13px; }   /* etykieta bywa długa (korekta zaliczki) */
 .kwota-glowna > div:last-child { font-size: 16px; white-space: nowrap; }
-.kwota-dopiski { font-size: 10px; color: #555; margin-top: 2px; text-align: right; }
+.kwota-dopiski { font-size: 9px; color: #555; margin-top: 2px; text-align: right; }
 
 /* RR: „Kwota należności ogółem" wyróżniona w tabeli podsumowania */
 .invoice-container .vat-summary tr.rr-naleznosc th {
@@ -238,24 +243,47 @@
   padding: 4px;
 }
 
-.zalacznik-opis {
-  font-weight: bold;
-  margin: 10px 0 5px 0;
-  color: #2c3e50;
-}
-
 .zalacznik-akapit {
   margin: 5px 0;
-  font-size: 11px;
   line-height: 1.4;
 }
 
-.znacznik {
-  padding: 1px 1px;
-  font-size: 8px;
-  color: #555555;
-  margin: 1px;
+/* Dane dodatkowe podmiotu (identyfikatory, status) w trzech kolumnach i kontakty — do v1.9.2
+   style w renderer.js, 9 px */
+.podmiot-siatka {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  margin-top: 1px;
+  font-size: 10px;
 }
+
+.podmiot-kontakt {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  margin-top: 1px;
+  font-size: 10px;
+}
+
+/* Tabela „Dodatkowe informacje dla wierszy" — do v1.9.2 style w renderer.js, 9 px */
+.invoice-container table.opisy-wierszy {
+  margin: 0;
+  box-shadow: none;
+}
+
+.invoice-container .opisy-wierszy th,
+.invoice-container .opisy-wierszy td {
+  padding: 1px 1px 1px 4px;
+}
+
+.invoice-container .opisy-wierszy td.nr { font-weight: bold; text-align: center; }
+.invoice-container .opisy-wierszy tr.odstep td { border: none; padding: 1px; }
+
+/* Drobny druk pod treścią: podział tabeli, gwiazdka o tłumaczeniu, podpis aplikacji */
+.nota-podzialu { font-size: 9px; color: #666; margin-top: 2px; font-style: italic; }
+.nota-tlumaczenia { text-align: center; margin-top: 4px; font-size: 9px; color: #95a5a6; font-style: italic; }
+.podpis-aplikacji { text-align: center; margin-top: 6px; font-size: 9px; color: #7f8c8d; }
 
 .current-file-info {
   color: #000000;
@@ -276,7 +304,7 @@
   border-left: 4px solid #e74c3c;
   border-radius: 4px;
   padding: 10px 14px;
-  font-size: 12px;
+  font-size: 11px;
   color: #5d2e2e;
   max-width: 700px;
   text-align: left;
@@ -289,7 +317,7 @@
   border-radius: 4px;
   padding: 10px 14px;
   margin-top: 10px;
-  font-size: 12px;
+  font-size: 11px;
   color: #5b3a1a;
   max-width: 700px;
 }
@@ -310,7 +338,7 @@
   border-collapse: collapse;
   margin: 6px 0;
   box-shadow: none;
-  font-size: 12px;
+  font-size: 10px;
 }
 
 .correction-mismatch th,
@@ -577,7 +605,7 @@
 .qr-info {
   flex: 1;
   min-width: 0;
-  font-size: 10px;
+  font-size: 11px;
   color: #2c3e50;
   padding-top: 6px;   /* kod ma biały margines — tekst na wysokości modułów */
 }
@@ -617,15 +645,13 @@
    wartości „nie" nie są pokazywane w ogóle, przełącznik nie miał czego chować. */
 
 /* Poprawka dla ikon kontaktowych - wyrównanie w linii */
-.panel .col div[style*="display: flex"] i,
-.invoice-container .col div[style*="display: flex"] i {
+.podmiot-kontakt i {
   line-height: 1;
   vertical-align: middle;
   margin-right: 2px;
 }
 
-.panel .col div[style*="display: flex"] span,
-.invoice-container .col div[style*="display: flex"] span {
+.podmiot-kontakt span {
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
@@ -639,7 +665,7 @@
   grid-template-columns: max-content minmax(0, 1fr);
   column-gap: 12px;
   row-gap: 1px;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .kv-e { color: #666; white-space: nowrap; }
@@ -650,9 +676,16 @@
 .tekst-xml { white-space: pre-line; }
 
 /* Dolne sekcje (v1.9.3) — nagłówek jak w górnej części, bez ramek wokół faktów */
-.sekcja { margin-top: 10px; font-size: 10px; }
+.sekcja { margin-top: 10px; font-size: 11px; }
 .sekcja h3 { font-size: 11px; font-weight: 600; color: #2c3e50; margin: 6px 0 2px; }
 .sekcja p { margin: 2px 0; }
+
+/* Duży ekran (od 1280 px): faktura i boks przelewu powiększone — przy 794 px szerokości pismo
+   11 px jest na monitorze drobne. Tylko ekran: wydruk i PDF bez zmian (v1.9.3). */
+@media screen and (min-width: 1280px) {
+  .invoice-container,
+  .payment-container { zoom: 1.15; }
+}
 
 .no-break {
   page-break-inside: avoid !important;
@@ -661,13 +694,7 @@
 
 /* Dla mniejszych ekranów pozwól na zawijanie */
 @media (max-width: 768px) {
-  .panel .col div[style*="display: flex"],
-  .invoice-container .col div[style*="display: flex"] {
-    flex-wrap: wrap;
-  }
-
-  .panel .col div[style*="display: flex"] span,
-  .invoice-container .col div[style*="display: flex"] span {
+  .podmiot-kontakt span {
     white-space: normal;
   }
 }
