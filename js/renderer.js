@@ -1504,6 +1504,14 @@ function podpisKoduQR(fileName) {
   return n.poprawny ? dwieLinie : `${dwieLinie}\n(${t('błędna suma kontrolna')})`;
 }
 
+// Sekcja „Weryfikacja faktury w KSeF" — układ PDF (v1.9.3): nagłówek jak inne sekcje, kod po
+// lewej, tekst i link po prawej. Do v1.9.2 wyśrodkowana ramka z własnym tytułem.
+// `ostrzezenie` (HTML) zamiast kodu, gdy plik ma elementy spoza schematu.
+function sekcjaWeryfikacjiHTML(qrContainerId, ostrzezenie) {
+  return `<div class="sekcja weryfikacja"><h2>${tUpper('Weryfikacja faktury w KSeF')}</h2>`
+    + (ostrzezenie || `<div id="${qrContainerId}" class="qr-container"></div>`) + '</div>';
+}
+
 // Kod QR weryfikacji (KOD I) z numerem KSeF pod spodem (`podpis` — tekst z podpisKoduQR).
 // Do v1.9.0 zamiast numeru stał hash dokumentu — jest w linku, czytelnikowi nic nie mówi.
 function addQRCode(containerId, nip, dataWystawienia, hash, podpis) {
@@ -1531,14 +1539,14 @@ function addQRCode(containerId, nip, dataWystawienia, hash, podpis) {
     const infoDiv = document.createElement('div');
     infoDiv.className = 'qr-info';
     // nip i data przychodzą tu surowe (ten sam adres trafia do kodu QR), więc
-    // adres escapujemy dopiero przy wstawianiu do HTML.
+    // adres escapujemy dopiero przy wstawianiu do HTML. Treść jak w PDF (v1.9.3) — tytuł
+    // stoi w nagłówku sekcji (sekcjaWeryfikacjiHTML).
     infoDiv.innerHTML = `
-      <strong>${t('Weryfikacja faktury w KSeF')}</strong>
-      <div>${t('Zeskanuj kod QR lub kliknij link poniżej:')}</div>
+      <div>${t('Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.')}</div>
+      <div class="qr-link-etykieta">${t('Link weryfikacyjny')}:</div>
       <div class="qr-link">
         <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">${escHtml(url)}</a>
       </div>
-      <small>${t('Strona weryfikacyjna Ministerstwa Finansów')}</small>
     `;
     container.appendChild(infoDiv);
   });
@@ -1943,13 +1951,12 @@ function render(xml, fileName, xmlContent) {
       return `<pre class="unknown-element-xml">${escaped}</pre>`;
     }).join('');
     containerContent += `
-      <div class="qr-section">
+      ${sekcjaWeryfikacjiHTML(qrContainerId, `
         <div class="schema-warning">
           <strong>${t('Weryfikacja w KSeF niemożliwa')}</strong>
           ${t('Plik zawiera elementy spoza schematu FA(3). Hash dokumentu może nie odpowiadać oryginałowi z KSeF.')}
           <div class="unknown-elements-list">${elementsHtml}</div>
-        </div>
-      </div>
+        </div>`)}
       ${translationNoteHTML()}
       <div style="text-align:center; margin-top:6px; font-size:10px; color:#7f8c8d;">
         ${t('KSeFeusz.pl - darmowy wizualizator faktur ustrukturyzowanych KSeF wersja {v}', { v: APP_VERSION })}
@@ -1957,9 +1964,7 @@ function render(xml, fileName, xmlContent) {
     `;
   } else {
     containerContent += `
-      <div class="qr-section">
-        <div id="${qrContainerId}" class="qr-container"></div>
-      </div>
+      ${sekcjaWeryfikacjiHTML(qrContainerId)}
       ${translationNoteHTML()}
       <div style="text-align:center; margin-top:6px; font-size:10px; color:#7f8c8d;">
         ${t('KSeFeusz.pl - darmowy wizualizator faktur ustrukturyzowanych KSeF wersja {v}', { v: APP_VERSION })}
@@ -2372,16 +2377,14 @@ function renderRRDokument(xml, fileName, xmlContent) {
       const raw = serializer.serializeToString(el);
       return `<pre class="unknown-element-xml">${raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>`;
     }).join('');
-    c += `
-      <div class="qr-section">
+    c += sekcjaWeryfikacjiHTML(qrContainerId, `
         <div class="schema-warning">
           <strong>Weryfikacja w KSeF niemożliwa</strong>
           Plik zawiera elementy spoza schematu FA_RR(1). Hash dokumentu może nie odpowiadać oryginałowi z KSeF.
           <div class="unknown-elements-list">${elementsHtml}</div>
-        </div>
-      </div>`;
+        </div>`);
   } else {
-    c += `<div class="qr-section"><div id="${qrContainerId}" class="qr-container"></div></div>`;
+    c += sekcjaWeryfikacjiHTML(qrContainerId);
   }
   c += `<div style="text-align:center; margin-top:6px; font-size:10px; color:#7f8c8d;">
     KSeFeusz.pl - darmowy wizualizator faktur ustrukturyzowanych KSeF wersja ${APP_VERSION}

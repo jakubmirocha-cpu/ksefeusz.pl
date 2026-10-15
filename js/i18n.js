@@ -416,10 +416,8 @@ I18N.en = {
 
   // --- weryfikacja KSeF ---
   'Weryfikacja faktury w KSeF': 'Invoice verification in KSeF',
-  'Zeskanuj kod QR lub kliknij link poniżej:': 'Scan the QR code or click the link below:',
   'Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.': 'Scan the QR code or click the link to verify the invoice in the KSeF system of the Polish Ministry of Finance.',
   'Link weryfikacyjny': 'Verification link',
-  'Strona weryfikacyjna Ministerstwa Finansów': 'Verification page of the Polish Ministry of Finance',
   'Weryfikacja w KSeF niemożliwa': 'KSeF verification not possible',
   'Plik zawiera elementy spoza schematu FA(3). Hash dokumentu może nie odpowiadać oryginałowi z KSeF.': 'The file contains elements outside the FA(3) schema. The document hash may not match the original in KSeF.',
   'Weryfikacja niemożliwa — plik zawiera elementy spoza schematu FA(3).': 'Verification not possible — the file contains elements outside the FA(3) schema.',
@@ -766,10 +764,8 @@ I18N.de = {
 
   // --- weryfikacja KSeF ---
   'Weryfikacja faktury w KSeF': 'Rechnungsprüfung in KSeF',
-  'Zeskanuj kod QR lub kliknij link poniżej:': 'Scannen Sie den QR-Code oder klicken Sie auf den Link unten:',
   'Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.': 'Scannen Sie den QR-Code oder klicken Sie auf den Link, um die Rechnung im KSeF-System des polnischen Finanzministeriums zu prüfen.',
   'Link weryfikacyjny': 'Prüflink',
-  'Strona weryfikacyjna Ministerstwa Finansów': 'Prüfseite des polnischen Finanzministeriums',
   'Weryfikacja w KSeF niemożliwa': 'Prüfung in KSeF nicht möglich',
   'Plik zawiera elementy spoza schematu FA(3). Hash dokumentu może nie odpowiadać oryginałowi z KSeF.': 'Die Datei enthält Elemente außerhalb des FA(3)-Schemas. Der Dokument-Hash entspricht möglicherweise nicht dem Original in KSeF.',
   'Weryfikacja niemożliwa — plik zawiera elementy spoza schematu FA(3).': 'Prüfung nicht möglich — die Datei enthält Elemente außerhalb des FA(3)-Schemas.',
@@ -1118,10 +1114,8 @@ I18N.fr = {
 
   // --- weryfikacja KSeF ---
   'Weryfikacja faktury w KSeF': 'Vérification de la facture dans KSeF',
-  'Zeskanuj kod QR lub kliknij link poniżej:': 'Scannez le code QR ou cliquez sur le lien ci-dessous :',
   'Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.': 'Scannez le code QR ou cliquez sur le lien pour vérifier la facture dans le système KSeF du ministère polonais des Finances.',
   'Link weryfikacyjny': 'Lien de vérification',
-  'Strona weryfikacyjna Ministerstwa Finansów': 'Page de vérification du ministère polonais des Finances',
   'Weryfikacja w KSeF niemożliwa': 'Vérification dans KSeF impossible',
   'Plik zawiera elementy spoza schematu FA(3). Hash dokumentu może nie odpowiadać oryginałowi z KSeF.': 'Le fichier contient des éléments hors du schéma FA(3). L’empreinte du document peut ne pas correspondre à l’original dans KSeF.',
   'Weryfikacja niemożliwa — plik zawiera elementy spoza schematu FA(3).': 'Vérification impossible — le fichier contient des éléments hors du schéma FA(3).',
@@ -1468,10 +1462,8 @@ I18N.uk = {
 
   // --- weryfikacja KSeF ---
   'Weryfikacja faktury w KSeF': 'Перевірка фактури в KSeF',
-  'Zeskanuj kod QR lub kliknij link poniżej:': 'Відскануйте QR-код або натисніть посилання нижче:',
   'Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.': 'Відскануйте QR-код або натисніть посилання, щоб перевірити фактуру в системі KSeF Міністерства фінансів Польщі.',
   'Link weryfikacyjny': 'Посилання для перевірки',
-  'Strona weryfikacyjna Ministerstwa Finansów': 'Сторінка перевірки Міністерства фінансів Польщі',
   'Weryfikacja w KSeF niemożliwa': 'Перевірка в KSeF неможлива',
   'Plik zawiera elementy spoza schematu FA(3). Hash dokumentu może nie odpowiadać oryginałowi z KSeF.': 'Файл містить елементи поза схемою FA(3). Хеш документа може не відповідати оригіналу в KSeF.',
   'Weryfikacja niemożliwa — plik zawiera elementy spoza schematu FA(3).': 'Перевірка неможлива — файл містить елементи поза схемою FA(3).',
