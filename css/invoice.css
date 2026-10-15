@@ -13,6 +13,12 @@
   border: 1px solid #e0e7ef;
 }
 
+/* Faktura ma stałą szerokość 794 px; w oknie 769–815 px `html { overflow-x: clip }` ucinało
+   jej prawą krawędź — teraz przewija się sam podgląd (v1.9.3). W druku bez przewijania. */
+#pages {
+  overflow-x: auto;
+}
+
 .row-details-placeholder {
   display: none;
   padding: 6px 10px;
@@ -760,6 +766,15 @@
   /* UKRYJ WSZYSTKO */
   body * {
     visibility: hidden !important;
+  }
+
+  /* Białe tło strony — przy włączonej grafice tła drukowało się szare tło strony (v1.9.3) */
+  html, body {
+    background: #fff !important;
+  }
+
+  #pages {
+    overflow: visible !important;
   }
 
   /* POKAŻ TYLKO FAKTURĘ I JEJ ELEMENTY */

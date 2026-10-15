@@ -230,6 +230,7 @@ I18N.en = {
   'Rabat': 'Discount',
   'Narzut': 'Surcharge',
   'Data': 'Date',
+  'Data dostawy/wykonania': 'Date of supply/service',
   'Kurs': 'Rate',
   'Zał.15': 'Annex 15',
 
@@ -257,10 +258,8 @@ I18N.en = {
   '0% (WDT)': '0% (intra-EU supply)',
   '0% (eksport)': '0% (export)',
   'zwolnione': 'exempt',
-  'niepodlegające': 'not subject to VAT',
   'niepodlegające (poza kraj)': 'not subject to VAT (outside Poland)',
   'niepodlegające (art. 100)': 'not subject to VAT (art. 100)',
-  'art. 100': 'art. 100',
   'odwrotne obciążenie': 'reverse charge',
   'marża': 'margin scheme',
 
@@ -586,6 +585,7 @@ I18N.de = {
   'Rabat': 'Rabatt',
   'Narzut': 'Aufschlag',
   'Data': 'Datum',
+  'Data dostawy/wykonania': 'Liefer-/Leistungsdatum',
   'Kurs': 'Kurs',
   'Zał.15': 'Anlage 15',
 
@@ -613,10 +613,8 @@ I18N.de = {
   '0% (WDT)': '0% (innergem. Lieferung)',
   '0% (eksport)': '0% (Ausfuhr)',
   'zwolnione': 'steuerfrei',
-  'niepodlegające': 'nicht steuerbar',
   'niepodlegające (poza kraj)': 'nicht steuerbar (außerhalb Polens)',
   'niepodlegające (art. 100)': 'nicht steuerbar (Art. 100)',
-  'art. 100': 'Art. 100',
   'odwrotne obciążenie': 'Reverse-Charge',
   'marża': 'Differenzbesteuerung',
 
@@ -944,6 +942,7 @@ I18N.fr = {
   'Rabat': 'Remise',
   'Narzut': 'Majoration',
   'Data': 'Date',
+  'Data dostawy/wykonania': 'Date de livraison/prestation',
   'Kurs': 'Taux',
   'Zał.15': 'Annexe 15',
 
@@ -971,10 +970,8 @@ I18N.fr = {
   '0% (WDT)': '0% (livraison intracom.)',
   '0% (eksport)': '0% (exportation)',
   'zwolnione': 'exonéré',
-  'niepodlegające': 'hors champ de la TVA',
   'niepodlegające (poza kraj)': 'hors champ (hors Pologne)',
   'niepodlegające (art. 100)': 'hors champ (art. 100)',
-  'art. 100': 'art. 100',
   'odwrotne obciążenie': 'autoliquidation',
   'marża': 'régime de la marge',
 
@@ -1300,6 +1297,7 @@ I18N.uk = {
   'Rabat': 'Знижка',
   'Narzut': 'Націнка',
   'Data': 'Дата',
+  'Data dostawy/wykonania': 'Дата поставки/виконання',
   'Kurs': 'Курс',
   'Zał.15': 'Додаток 15',
 
@@ -1327,10 +1325,8 @@ I18N.uk = {
   '0% (WDT)': '0% (постачання в ЄС)',
   '0% (eksport)': '0% (експорт)',
   'zwolnione': 'звільнено',
-  'niepodlegające': 'не підлягає оподаткуванню',
   'niepodlegające (poza kraj)': 'не підлягає (поза Польщею)',
   'niepodlegające (art. 100)': 'не підлягає (ст. 100)',
-  'art. 100': 'ст. 100',
   'odwrotne obciążenie': 'зворотне нарахування',
   'marża': 'маржинальна схема',
 

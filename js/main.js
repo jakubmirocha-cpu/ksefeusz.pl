@@ -683,14 +683,15 @@ function pdfRenderZalacznik(zalacznikData) {
         for (let wiersz of tabela.wiersze) {
           const row = [];
           for (let i = 0; i < tabela.kolumny.length; i++) {
-            row.push(wiersz[i] || '—');
+            const k = komorkaZalacznika(wiersz[i], (tabela.kolumny[i] || {}).typ);   // jak w HTML
+            row.push({ text: k.tekst, alignment: k.prawo ? 'right' : 'left' });
           }
           tableBody.push(row);
         }
 
         // Suma
         if (tabela.suma && tabela.suma.length > 0) {
-          tableBody.push(tabela.suma.map(s => ({ text: s || '—', bold: true })));
+          tableBody.push(tabela.kolumny.map((kol, i) => { const k = komorkaZalacznika(tabela.suma[i], kol.typ); return { text: k.tekst, bold: true, alignment: k.prawo ? 'right' : 'left' }; }));
         }
 
         content.push({
@@ -961,11 +962,11 @@ function pdfVatSummary(faData) {
 
   const naglowek = [
     { text: t('Kategoria'), style: 'tableHeader' },
-    { text: t('Netto'), style: 'tableHeader', alignment: 'right' },
-    { text: t('VAT'), style: 'tableHeader', alignment: 'right' }
+    { text: t('Netto') + walutaKolumnVat(faData), style: 'tableHeader', alignment: 'right' },
+    { text: t('VAT') + walutaKolumnVat(faData), style: 'tableHeader', alignment: 'right' }
   ];
   if (czyKolumnaW) naglowek.push({ text: t('VAT w PLN'), style: 'tableHeader', alignment: 'right' });
-  naglowek.push({ text: t('Brutto'), style: 'tableHeader', alignment: 'right' });
+  naglowek.push({ text: t('Brutto') + walutaKolumnVat(faData), style: 'tableHeader', alignment: 'right' });
   const body = [naglowek];
 
   let tn = 0, tv = 0, tw = 0;

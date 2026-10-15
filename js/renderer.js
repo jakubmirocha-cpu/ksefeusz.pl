@@ -648,7 +648,6 @@ function dodatkiWiersza(w, forPdf = false) {
   if (w.cn) d.push(`CN: ${w.cn}`);
   if (w.pkob) d.push(`PKOB: ${w.pkob}`);
   if (niezerowa(w.kwotaAkcyzy)) d.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy, forPdf)}`);
-  if (w.stawkaOSS) d.push(`OSS: ${formatProcent(w.stawkaOSS)}%`);
   // Rabat — dwa źródła, deduplikujemy:
   //  1) jawne P_10 (w.opusty) — pokazujemy jako "Opust: X" tylko gdy NIE pojawi się
   //     wyliczony "Rabat: X (Y%)" niżej (typowo P_10 jest wliczone w kwotaNetto i te dwa
@@ -667,7 +666,7 @@ function dodatkiWiersza(w, forPdf = false) {
       ? `${t('Rabat')}: ${formatPrice(diff, forPdf)} (${pct}%)`
       : `${t('Narzut')}: ${formatPrice(-diff, forPdf)} (${pct}%)`);
   }
-  if (w.dataPozycji) d.push(`${t('Data')}: ${w.dataPozycji}`);
+  if (w.dataPozycji) d.push(`${t('Data dostawy/wykonania')}: ${w.dataPozycji}`);   // P_6A (v1.9.3; było „Data:")
   if (niezerowa(w.kursWaluty)) d.push(`${t('Kurs')}: ${formatLiczbaXml(w.kursWaluty)}`);
   if (w.zal15) d.push(t('Zał.15'));
   // UUID (w.uuid) celowo nie pokazujemy — to dane techniczne używane wyłącznie
@@ -770,8 +769,8 @@ function vatSummaryFields(v) {
     { n: v.p13_6_2, l: t("0% (WDT)") },
     { n: v.p13_6_3, l: t("0% (eksport)") },
     { n: v.p13_7, l: t("zwolnione") },
-    { n: v.p13_8, l: t("niepodlegające") },
-    { n: v.p13_9, l: t("art. 100") },
+    { n: v.p13_8, l: t("niepodlegające (poza kraj)") },   // jak „np I" w wierszach (v1.9.3)
+    { n: v.p13_9, l: t("niepodlegające (art. 100)") },    // jak „np II"
     { n: v.p13_10, l: t("odwrotne obciążenie") },
     { n: v.p13_11, l: t("marża") }
   ].map(f => ({
@@ -788,6 +787,20 @@ function vatSummaryHasPln(faData) {
   return vatSummaryFields((faData && faData.vatSummary) || {}).some(f => f.w !== 0);
 }
 
+// Przy walucie obcej kod waluty w nagłówkach kwot tabeli VAT („Netto (EUR)") — do v1.9.2
+// walutę widać było tylko w nagłówku dokumentu, obok jawnego „VAT w PLN". HTML i PDF.
+function walutaKolumnVat(faData) {
+  const k = faData && faData.kodWaluty;
+  return k && k !== 'PLN' ? ` (${k})` : '';
+}
+
+// Komórka tabeli załącznika: kolumny Typ="dec" / "int" — liczba z przecinkiem, cyfry jak
+// w XML, do prawej (do v1.9.2 „400.00" jak w pliku, do lewej; Kol/@Typ był czytany i nieużywany).
+function komorkaZalacznika(wartosc, typ) {
+  const liczba = (typ === 'dec' || typ === 'int') && /^-?\d+(\.\d+)?$/.test(String(wartosc || '').trim());
+  return { tekst: liczba ? formatLiczbaXml(wartosc) : (wartosc || '—'), prawo: typ === 'dec' || typ === 'int' };
+}
+
 function vatSummaryHTML(faData) {
   if (!hasVatSummaryData(faData)) return "";
 
@@ -795,9 +808,10 @@ function vatSummaryHTML(faData) {
   const fields = vatSummaryFields(v);
   const czyKolumnaW = vatSummaryHasPln(faData);
 
-  let html = `<table class="vat-summary no-break"><tr><th>${t('Kategoria')}</th><th class="right">${t('Netto')}</th><th class="right">${t('VAT')}</th>`;
+  const w = walutaKolumnVat(faData);
+  let html = `<table class="vat-summary no-break"><tr><th>${t('Kategoria')}</th><th class="right">${t('Netto')}${w}</th><th class="right">${t('VAT')}${w}</th>`;
   if (czyKolumnaW) html += `<th class="right">${t('VAT w PLN')}</th>`;
-  html += `<th class="right">${t('Brutto')}</th></tr>`;
+  html += `<th class="right">${t('Brutto')}${w}</th></tr>`;
 
   let tn = 0, tv = 0, tw = 0;
   fields.forEach(f => {
@@ -1495,8 +1509,8 @@ function renderZalacznikHTML(zalacznikData) {
         for (let wiersz of tabela.wiersze) {
           html += '<tr>';
           for (let i = 0; i < tabela.kolumny.length; i++) {
-            const wartosc = wiersz[i] || '—';
-            html += `<td style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px;">${wartosc}</td>`;
+            const k = komorkaZalacznika(wiersz[i], (tabela.kolumny[i] || {}).typ);
+            html += `<td class="${k.prawo ? 'right' : ''}" style="border:1px solid #bdc3c7; padding:1px 4px;">${k.tekst}</td>`;
           }
           html += '</tr>';
         }
@@ -1506,8 +1520,8 @@ function renderZalacznikHTML(zalacznikData) {
         if (tabela.suma && tabela.suma.length > 0) {
           html += '<tfoot><tr>';
           for (let i = 0; i < tabela.kolumny.length; i++) {
-            const wartosc = tabela.suma[i] || '—';
-            html += `<td style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px; font-weight:bold;">${wartosc}</td>`;
+            const k = komorkaZalacznika(tabela.suma[i], (tabela.kolumny[i] || {}).typ);
+            html += `<td class="${k.prawo ? 'right' : ''}" style="border:1px solid #bdc3c7; padding:1px 4px; font-weight:bold;">${k.tekst}</td>`;
           }
           html += '</tr></tfoot>';
         }
@@ -1532,7 +1546,6 @@ function zamowienieDodatki(w, forPdf = false) {
   if (w.cn) d.push(`CN: ${w.cn}`);
   if (w.pkob) d.push(`PKOB: ${w.pkob}`);
   if (niezerowa(w.kwotaAkcyzy)) d.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy, forPdf)}`);
-  if (w.stawkaOSS) d.push(`OSS: ${formatProcent(w.stawkaOSS)}%`);
   if (w.gtu) d.push(w.gtuDisplay);
   if (w.procedura) d.push(w.proceduraDisplay);
   if (w.zal15) d.push(t('Zał.15'));

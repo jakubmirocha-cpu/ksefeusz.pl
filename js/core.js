@@ -584,6 +584,9 @@ function parseFaWiersz(node, czyFakturaMarza = false) {
   
   let kwotaNetto, kwotaBrutto, kwotaVat;
   let stawkaVatDisplay = t(vatRateMap[rate]) || (rate ? rate + "%" : "—");
+  // Procedura OSS: P_12 puste, stawka państwa konsumpcji w P_12_XII — w kolumnie VAT% („19% OSS"),
+  // do v1.9.2 stało tam „—", a stawka w dopisku pod opisem (v1.9.3).
+  if (!rate && getText(node, "P_12_XII")) stawkaVatDisplay = `${formatProcent(getText(node, "P_12_XII"))}% OSS`;
   
   // Sprawdź czy to procedura marży (brak stawki VAT)
   const czyMarza = !rate && grossFromXml > 0 && cenaBrutto > 0;
@@ -1146,7 +1149,8 @@ function parseZamowienie(node) {
       kwotaVatXml: vatZ,          // tylko P_11VatZ z XML — to trafia do wizualizacji
       
       stawkaVat: stawka,
-      stawkaVatDisplay: t(vatRateMap[stawka]) || (stawka ? stawka + "%" : ""),
+      stawkaVatDisplay: t(vatRateMap[stawka]) || (stawka ? stawka + "%" : "")
+        || (getText(w, "P_12Z_XII") ? `${formatProcent(getText(w, "P_12Z_XII"))}% OSS` : ""),   // OSS jak w wierszach faktury
       stawkaOSS: getText(w, "P_12Z_XII"),
       
       kwotaAkcyzy: getText(w, "KwotaAkcyzyZ"),
@@ -1221,7 +1225,7 @@ function parsePodmiot1K(node) {
 const rrStawkaMap = { "6.5": "6,5%", "7": "7%" };
 
 // Osobna mapa form płatności: w FA_RR "1" znaczy przelew, w FA(3) "1" to gotówka
-const rrPaymentMap = { "1": "przelew" };
+const rrPaymentMap = { "1": "Przelew" };
 
 const rrInvoiceTypeMap = {
   "VAT_RR": "FAKTURA VAT RR",
