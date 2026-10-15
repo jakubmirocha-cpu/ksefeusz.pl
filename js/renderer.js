@@ -1,5 +1,5 @@
 // ============================================================================
-// renderer.js - wersja 1.9.2 (renderowanie HTML faktury)
+// renderer.js - wersja 1.9.3 (renderowanie HTML faktury)
 // ============================================================================
 // Zakładamy, że core.js i utils.js są załadowane przed renderer.js
 
@@ -982,10 +982,12 @@ function kvWartoscHTML(v) {
   return v;
 }
 
+// Spacje między komórkami siatki nie są rysowane (odstęp daje column-gap), ale trafiają do
+// textContent i do skopiowanego tekstu — bez nich „Forma:Przelew".
 function kvHTML(pary) {
   if (!pary || pary.length === 0) return '';
   return '<div class="kv">' + pary.map(([e, v, title]) =>
-    `<div class="kv-e"${title ? ` title="${title}"` : ''}>${e}:</div><div class="kv-w">${kvWartoscHTML(v)}</div>`).join('') + '</div>';
+    `<div class="kv-e"${title ? ` title="${title}"` : ''}>${e}:</div> <div class="kv-w">${kvWartoscHTML(v)}</div>`).join(' ') + '</div>';
 }
 
 // Sekcja dolnej części: nagłówek jak w górnej (wersaliki, linia), bez ramek. `tytul` gotowy —
