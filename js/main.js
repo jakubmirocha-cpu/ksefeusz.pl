@@ -185,34 +185,38 @@ function pdfOznaczenia(a) {
   };
 }
 
-// Podsumowanie — kwota należności po lewej, bez ramki, tabela VAT po prawej, jak w HTML
-// (podsumowanieHTML; treść kwoty wspólna — kwotaNaleznosci). Ostatni wiersz kwoty wyróżniony.
+// Podsumowanie — tabela VAT, pod nią kwota należności tej samej szerokości, bez ramki, jak
+// w HTML (podsumowanieHTML; treść kwoty wspólna — kwotaNaleznosci). Ostatni wiersz wyróżniony.
 function pdfPodsumowanie(faData, platnosc, rozliczenie) {
   const maTabele = hasVatSummaryData(faData);
   const k = kwotaNaleznosci(faData, platnosc, rozliczenie, true);
   if (!maTabele && !k) return null;
-  const lewa = [];
+  const kolumna = maTabele ? [pdfVatSummary(faData)] : [];
   if (k) {
-    lewa.push({
+    kolumna.push({
       table: {
-        widths: ['auto', 'auto'],
+        widths: ['*', 'auto'],
         body: k.wiersze.map((w, i) => {
-          const styl = i === k.wiersze.length - 1 ? { fontSize: 12, bold: true, color: '#1a5276' } : { fontSize: 8, color: '#2c3e50' };
-          return [Object.assign({ text: w.etykieta }, styl), Object.assign({ text: w.kwota, alignment: 'right', preserveWhiteSpace: true }, styl)];
+          // wyróżniony wiersz: etykieta mniejsza (bywa długa — „Korekta kwoty zapłaty (zaliczki)…"),
+          // kwota dużym krojem i zawsze w jednej linii
+          const glowny = i === k.wiersze.length - 1;
+          const etykieta = glowny ? { fontSize: 9, bold: true, color: '#1a5276' } : { fontSize: 8, color: '#2c3e50' };
+          const kwota = glowny ? { fontSize: 12, bold: true, color: '#1a5276', noWrap: true } : { fontSize: 8, color: '#2c3e50', noWrap: true };
+          return [Object.assign({ text: w.etykieta }, etykieta), Object.assign({ text: w.kwota, alignment: 'right', preserveWhiteSpace: true }, kwota)];
         })
       },
-      layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: i => i === 0 ? 14 : 0, paddingTop: () => 1, paddingBottom: () => 1 }
+      layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 1, paddingBottom: () => 1 },
+      margin: [0, 4, 0, 0]
     });
-    if (k.stan.length) lewa.push({ text: k.stan.join('  ·  '), fontSize: 7.5, color: '#555555', margin: [0, 3, 0, 0] });
+    if (k.stan.length) kolumna.push({ text: k.stan.join('  ·  '), fontSize: 7.5, color: '#555555', alignment: 'right', margin: [0, 2, 5, 0] });
   }
   // Z kolumną "VAT w PLN" tabela ma pięć kolumn — przy 45% szerokości kolumna z nazwą
   // kategorii zostałaby ściśnięta do kilku znaków.
   return {
     columns: [
-      { width: '*', stack: lewa.length ? lewa : [{ text: '' }], margin: [0, 2, 0, 0] },
-      { width: vatSummaryHasPln(faData) ? '58%' : '45%', stack: maTabele ? [pdfVatSummary(faData)] : [{ text: '' }] }
+      { width: '*', text: '' },
+      { width: vatSummaryHasPln(faData) ? '58%' : '45%', stack: kolumna }
     ],
-    columnGap: 15,
     unbreakable: true,
     margin: [0, 0, 0, 12]
   };

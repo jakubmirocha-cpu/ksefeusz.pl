@@ -862,8 +862,9 @@ function kwotaNaleznosci(faData, platnosc, rozliczenie, forPdf = false) {
   return { wiersze, stan };
 }
 
-// Podsumowanie FA(3): kwota należności po lewej, tabela VAT po prawej (v1.9.2; zgłoszenie
-// Jakuba — bez ramki, obok tabeli, wyrównane do lewej; miejsce obok tabeli było puste).
+// Podsumowanie FA(3): tabela VAT, pod nią kwota należności tej samej szerokości, bez ramki,
+// kwoty wyrównane do prawej krawędzi tabeli (v1.9.2; po testach Jakuba: „pod tabelą z VAT
+// jest bardziej naturalnie i czytelnie" — krótko stała po lewej od tabeli).
 function podsumowanieHTML(faData, platnosc, rozliczenie) {
   const tabela = vatSummaryHTML(faData);
   const k = kwotaNaleznosci(faData, platnosc, rozliczenie);
@@ -874,7 +875,7 @@ function podsumowanieHTML(faData, platnosc, rozliczenie) {
       + k.wiersze.map((w, i) => `<div class="kwota-wiersz${i === k.wiersze.length - 1 ? ' kwota-glowna' : ''}"><div>${w.etykieta}</div><div class="right">${w.kwota}</div></div>`).join('')
       + '</div>' + (k.stan.length ? `<div class="kwota-dopiski">${k.stan.join(' · ')}</div>` : '') + '</div>';
   }
-  return `<div class="podsumowanie">${kwotaHtml || '<div></div>'}${tabela}</div>`;
+  return `<div class="podsumowanie">${tabela}${kwotaHtml}</div>`;
 }
 
 // Czy wolno pokazać wiersze RÓŻNICA w korekcie.
