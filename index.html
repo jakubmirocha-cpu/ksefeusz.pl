@@ -22,8 +22,8 @@
 <meta name="twitter:image" content="https://ksefeusz.pl/assets/preview.png">
 
 <link rel="stylesheet" href="css/lib/font-awesome.min.css">
-<link rel="stylesheet" href="css/style.css?v=1.9.1">
-<link rel="stylesheet" href="css/invoice.css?v=1.9.1">
+<link rel="stylesheet" href="css/style.css?v=1.9.2">
+<link rel="stylesheet" href="css/invoice.css?v=1.9.2">
 
 
 <!-- Małe biblioteki potrzebne od razu -->
@@ -497,6 +497,14 @@
         </button>
 
       </div>
+
+      <!-- Numer KSeF, gdy nie ma go w nazwie pliku (v1.9.2) — ustawNumerKSeF w main.js -->
+      <div id="ksefNumGroup" class="filebar-ksef" style="display:none;">
+        <label for="ksefNumInput"><i class="fas fa-hashtag"></i> Numer KSeF</label>
+        <input type="text" id="ksefNumInput" class="ksef-num-input" data-change="ksef-numer" maxlength="40" spellcheck="false" autocomplete="off" placeholder="np. 5265877635-20260115-010040741B3E-46">
+        <span id="ksefNumMsg" class="ksef-num-msg" role="status"></span>
+        <span class="ksef-num-hint">Nazwa pliku nie zawiera numeru KSeF. Otwórz link weryfikacyjny pod kodem QR — strona MF pokaże numer. Skopiuj go tutaj i naciśnij Enter: trafi do nagłówka, pod kod QR i do PDF.</span>
+      </div>
     </div>
 
     <!-- Kontener na wyrenderowaną fakturę -->
@@ -537,6 +545,7 @@
       <i class="fas fa-file-pdf" style="color:var(--danger);"></i>
       <h3>Wybierz plik faktury</h3>
       <p>PDF zostanie wygenerowany i pobrany automatycznie</p>
+      <p class="upload-ksef-hint">Numer KSeF bierzemy z nazwy pliku, jak w plikach pobranych z KSeF — gdy go tam nie ma, wpiszesz go w Wizualizatorze.</p>
       <button class="upload-pill-btn danger" data-action="pick-file" data-arg="fileInputPdf">
         <i class="fas fa-upload"></i> Wybierz plik XML
       </button>
@@ -603,6 +612,7 @@
       <i class="fas fa-layer-group" style="color:var(--accent);"></i>
       <h3>Wybierz pliki faktur</h3>
       <p>Zaznacz wiele plików XML naraz — możesz też dorzucić kolejne później</p>
+      <p class="upload-ksef-hint">Numer KSeF bierzemy z nazwy pliku, jak w plikach pobranych z KSeF — gdy go tam nie ma, wpiszesz go w Wizualizatorze.</p>
       <button class="upload-pill-btn" data-action="pick-file" data-arg="fileInputBatch">
         <i class="fas fa-upload"></i> Wybierz pliki
       </button>
@@ -782,14 +792,14 @@
 
 <!-- Nasze skrypty -->
 <!-- i18n.js PRZED core.js — core/renderer/main wołają t() ze słownika -->
-<script src="js/i18n.js?v=1.9.1"></script>
-<script src="js/core.js?v=1.9.1"></script>
-<script src="js/utils.js?v=1.9.1"></script>
-<script src="js/renderer.js?v=1.9.1"></script>
-<script src="js/main.js?v=1.9.1"></script>
-<script src="js/upo.js?v=1.9.1"></script>
+<script src="js/i18n.js?v=1.9.2"></script>
+<script src="js/core.js?v=1.9.2"></script>
+<script src="js/utils.js?v=1.9.2"></script>
+<script src="js/renderer.js?v=1.9.2"></script>
+<script src="js/main.js?v=1.9.2"></script>
+<script src="js/upo.js?v=1.9.2"></script>
 <!-- ui.js NA KOŃCU — obsługa przycisków strony; woła funkcje ze wszystkich plików wyżej -->
-<script src="js/ui.js?v=1.9.1"></script>
+<script src="js/ui.js?v=1.9.2"></script>
 
 </body>
 </html>

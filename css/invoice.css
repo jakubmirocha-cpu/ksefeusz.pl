@@ -1,4 +1,4 @@
-/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.1 (2026-10-14) ===== */
+/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.2 (2026-10-14) ===== */
 /* Style podglądu faktury HTML oraz drukowania */
 
 /* ===== KONTENER FAKTURY ===== */
@@ -30,10 +30,14 @@
 }
 
 /* ===== STYLE FAKTURY ===== */
+/* Nagłówek — od v1.9.2 układ jak w PDF: rodzaj i numer po lewej, daty i waluta po prawej,
+   pod linią numer KSeF czytelnym krojem, system i data wytworzenia drobnym drukiem. */
 .invoice-container header {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 5px;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 3px;
   border-bottom: 2px solid #3498db;
   padding-bottom: 5px;
 }
@@ -41,10 +45,19 @@
 .invoice-container h1 {
   font-size: 20px;
   margin: 0;
-  color: #2c3e50;
+  color: #1a5276;
   font-weight: 600;
   letter-spacing: 0.5px;
+  overflow-wrap: anywhere;
 }
+
+.naglowek-tytul { min-width: 0; }
+.naglowek-rodzaj { font-size: 13px; font-weight: 600; color: #1a5276; }
+.naglowek-podtytul { font-size: 9px; color: #95a5a6; margin-top: 2px; }
+.naglowek-daty { text-align: right; font-size: 11px; color: #2c3e50; line-height: 1.45; white-space: nowrap; }
+.naglowek-daty .naglowek-waluta { font-size: 10px; color: #7f8c8d; }
+.naglowek-meta { font-size: 9px; color: #7f8c8d; margin-bottom: 10px; }
+.naglowek-meta .naglowek-ksef { font-size: 11px; color: #2c3e50; }
 
 .invoice-container h2 {
   font-size: 14px;
@@ -75,7 +88,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 10px;
-  margin: 5px 0 15px 0;
+  margin: 5px 0 10px 0;   /* do v1.9.1 15px pod tabelą */
   box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
@@ -134,6 +147,54 @@
 
 .invoice-container .vat-summary th:first-child {
   text-align: left;
+}
+
+/* Pasek oznaczeń — adnotacje na „tak" pod nagłówkiem (v1.9.2) */
+.oznaczenia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+
+.oznaczenie {
+  font-size: 10px;
+  font-weight: 600;
+  color: #1a5276;
+  background: #eaf2f8;
+  border: 1px solid #aed6f1;
+  border-radius: 3px;
+  padding: 2px 7px;
+}
+
+/* Strony transakcji — bloki podmiotów w kolumnach według roli (v1.9.2) */
+.strony .podmiot + .podmiot {
+  margin-top: 10px;
+}
+
+/* Kwota należności pod tabelą VAT (v1.9.2) */
+.invoice-container .vat-summary {
+  margin-bottom: 6px;
+}
+
+.kwota-naleznosci {
+  width: 50%;
+  margin: 0 0 10px auto;
+  box-sizing: border-box;
+  text-align: right;
+  padding: 5px 10px 6px;
+  border: 2px solid #1a5276;
+  border-radius: 4px;
+}
+
+.kwota-etykieta { font-size: 10px; font-weight: 600; color: #1a5276; }
+.kwota-wartosc { font-size: 20px; font-weight: 700; color: #1a5276; }
+.kwota-dopiski { font-size: 10px; color: #555; }
+
+/* RR: „Kwota należności ogółem" wyróżniona w tabeli podsumowania */
+.invoice-container .vat-summary tr.rr-naleznosc th {
+  font-size: 13px;
+  color: #1a5276;
 }
 
 #pages.hide-row-details .row-details-section {
@@ -217,8 +278,8 @@
 }
 
 .footer-content-invoice {
-  padding: 8px 5px;
-  line-height: 1.6;
+  padding: 5px 5px;
+  line-height: 1.45;
 }
 
 .footer-line {
@@ -557,28 +618,26 @@
   .payment-qr-section { border-left: none; border-top: 1px solid #eaf4fd; padding-left: 0; padding-top: 12px; margin-top: 4px; min-width: unset; }
 }
 
+/* Kod QR weryfikacji — od v1.9.2 140 px zamiast 180 i lżejsza ramka (bez cienia i ramki
+   wokół samego kodu); PDF ma 110 pt. */
 .qr-container {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 5px;
+  gap: 12px;
   background: white;
-  padding: 5px;   /* do v1.9.0 literówka „5px 5x" — reguła nieważna, bez odstępu */
-  border-radius: 10px;
-  border: 1px solid #bdc3c7;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  padding: 6px 12px 6px 6px;   /* do v1.9.0 literówka „5px 5x" — reguła nieważna, bez odstępu */
+  border-radius: 6px;
+  border: 1px solid #e0e6ea;
   width: fit-content;
   margin: 0 auto;
   max-width: 100%;
 }
 
 .qr-code {
-  width: 180px !important;
-  height: 180px !important;
+  width: 140px !important;
+  height: 140px !important;
   background: white;
-  padding: 5px;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
   flex-shrink: 0;
 }
 
@@ -615,7 +674,7 @@
   font-size: 9px;
   color: #2c3e50;
   text-align: center;
-  max-width: 190px;
+  max-width: 150px;
   overflow-wrap: anywhere;
   white-space: pre-line;   /* numer w dwóch liniach (podpisKoduQR) */
   margin-top: 2px;
@@ -707,7 +766,8 @@
     top: 0 !important;
     width: 100% !important;
     margin: 0 !important;
-    padding: 25px !important;
+    /* bez dolnego marginesu — dół strony zapewnia @page; „Faktura VAT" mieści się na 1 stronie (v1.9.2) */
+    padding: 25px 25px 0 !important;
     box-shadow: none !important;
     background: white !important;
     border: none !important;
@@ -733,15 +793,15 @@
     gap: 25px !important;
     width: 100% !important;
     max-width: 100% !important;
-    padding: 10px 15px !important;
+    padding: 6px 12px !important;
     box-sizing: border-box !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 
   .qr-code {
-    width: 180px !important;
-    height: 180px !important;
+    width: 140px !important;
+    height: 140px !important;
     flex-shrink: 0 !important;
   }
 

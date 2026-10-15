@@ -1,5 +1,5 @@
 // ============================================================================
-// ui.js - wersja 1.9.1 (obsługa przycisków i list strony, FAQ, menu mobilne, pole UPO)
+// ui.js - wersja 1.9.2 (obsługa przycisków i list strony, FAQ, menu mobilne, pole UPO)
 // ============================================================================
 // Polityka CSP bez 'unsafe-inline' nie wykona żadnego kodu wpisanego w HTML
 // (onclick=…, <script> bez src), więc cała obsługa strony mieszka w plikach .js.
@@ -98,7 +98,9 @@
       changeInvoiceLang(el.value);
     },
     // Odwrócona logika jest celowa: zaznaczony przełącznik = szczegóły UKRYTE.
-    'row-details': el => toggleRowDetails(!el.checked)
+    'row-details': el => toggleRowDetails(!el.checked),
+    // Numer KSeF wpisany ręcznie (v1.9.2) — ustawNumerKSeF sprawdza format i sumę kontrolną
+    'ksef-numer': el => ustawNumerKSeF(el.value)
   };
 
   document.addEventListener('click', function (e) {

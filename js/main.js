@@ -1,5 +1,5 @@
 // ============================================================================
-// main.js - wersja 1.9.1 (generowanie PDF i obsługa zdarzeń)
+// main.js - wersja 1.9.2 (generowanie PDF i obsługa zdarzeń)
 // ============================================================================
 // Zakładamy, że core.js, utils.js i renderer.js są załadowane przed main.js
 
@@ -34,7 +34,6 @@ function pdfRenderPodmiot(data, tytul) {
   if (data.jst === "1") gridItems.push({ text: `JST: ${t('jednostka podrzędna')}`, fontSize: 7 });
   if (data.gv === "1") gridItems.push({ text: `GV: ${t('członek grupy VAT')}`, fontSize: 7 });
   if (data.status) gridItems.push({ text: `${t('Status')}: ${t(taxpayerStatusMap[data.status]) || data.status}`, fontSize: 7 });
-  if (data.udzial) gridItems.push({ text: `${t('Udział')}: ${formatProcent(data.udzial)}%`, fontSize: 7 });
 
   if (gridItems.length > 0) {
     content.push(pdfCreateGrid(gridItems, 3));
@@ -55,8 +54,9 @@ function pdfRenderPodmiot(data, tytul) {
   return content;
 }
 
-function pdfRenderPodmiotZKorekta(przed, po) {
-  let content = [pdfSectionHeader(tUpper('Nabywca'), 0)];
+// Blok podmiotu z danymi sprzed korekty — Podmiot1K przy sprzedawcy, Podmiot2K przy nabywcy
+function pdfRenderPodmiotZKorekta(przed, po, tytul) {
+  let content = [pdfSectionHeader(tytul, 0)];
   content.push({ text: tUpper('Przed korektą'), fontSize: 8, color: '#7f8c8d', margin: [0, 0, 0, 1] });
   content.push(...pdfRenderPodmiot(przed, '').slice(1));
   content.push({ text: tUpper('Po korekcie'), fontSize: 8, color: '#27ae60', margin: [0, 3, 0, 1] });
@@ -98,7 +98,8 @@ function pdfRenderPodmiotUpowazniony(puData) {
 function pdfRenderPodmiot3(p3Data, przed) {
   if (!p3Data) return null;
 
-  let content = [pdfSectionHeader(tUpper('Podmiot trzeci') + (p3Data.rolaInna ? ' ' + tUpper('(inny)') : ''))];
+  // Rola w nagłówku bloku (naglowekPodmiotu3 — wspólne z HTML), nie na dole
+  let content = [pdfSectionHeader(naglowekPodmiotu3(p3Data), 0)];
   if (przed) {
     content.push({ text: tUpper('Przed korektą'), fontSize: 8, color: '#7f8c8d', margin: [0, 0, 0, 1] });
     content.push(...pdfRenderPodmiot(przed, '').slice(1));
@@ -122,14 +123,14 @@ function pdfRenderPodmiot3(p3Data, przed) {
     content.push({ text: `${t('Adres koresp.')}: ${adresKorespTekst.trim()}`, margin: [0, 0, 0, 1], fontSize: 7 });
   }
 
-  content.push({ text: `${t('Rola')}: ${t(roleMap[p3Data.rola]) || p3Data.opisRoli || p3Data.rola || '—'}`, margin: [0, 1, 0, 1] });
+  // Przy „innej" roli jej opis z XML (OpisRoli) — reszta ról stoi w nagłówku
+  if (!roleMap[p3Data.rola] && p3Data.opisRoli) content.push({ text: `${t('Rola')}: ${p3Data.opisRoli}`, margin: [0, 1, 0, 1] });
 
   let gridItems = [];
   if (p3Data.nrEORI) gridItems.push({ text: `EORI: ${p3Data.nrEORI}`, fontSize: 7 });
   if (p3Data.adres?.gln) gridItems.push({ text: `GLN: ${p3Data.adres.gln}`, fontSize: 7 });
   if (p3Data.nrKlienta) gridItems.push({ text: `${t('Nr klienta')}: ${p3Data.nrKlienta}`, fontSize: 7 });
   if (p3Data.idNabywcy) gridItems.push({ text: `${t('ID nabywcy')}: ${p3Data.idNabywcy}`, fontSize: 7 });
-  if (p3Data.udzial) gridItems.push({ text: `${t('Udział')}: ${formatProcent(p3Data.udzial)}%`, fontSize: 7 });
 
   if (gridItems.length > 0) {
     content.push(pdfCreateGrid(gridItems, 3));
@@ -149,64 +150,70 @@ function pdfRenderPodmiot3(p3Data, przed) {
   return { stack: content, margin: [0, 0, 0, 3] };
 }
 
-function pdfRenderPodmiot1K(p1kData) {
-  if (!p1kData) return null;
-
-  let content = [pdfSectionHeader(tUpper('Dane sprzedawcy przed korektą'))];
-
-  if (p1kData.nazwa) content.push({ text: p1kData.nazwa, bold: true, margin: [0, 0, 0, 1] });
-
-  if (p1kData.nip) {
-    let nipText = p1kData.nip;
-    if (p1kData.prefiks) nipText = `${p1kData.prefiks} ${nipText}`;
-    content.push({ text: `NIP: ${nipText}`, margin: [0, 0, 0, 1] });
-  }
-
-  if (p1kData.adres) {
-    let adresTekst = adresInline(p1kData.adres);
-    content.push({ text: adresTekst.trim(), margin: [0, 0, 0, 1] });
-    if (p1kData.adres.gln) content.push({ text: `GLN: ${p1kData.adres.gln}`, fontSize: 7, margin: [0, 0, 0, 1] });
-  }
-
-  return { stack: content, margin: [0, 0, 0, 4] };
-}
-
+// Dane nabywców sprzed korekty bez pary (sparujPodmiot2K) — blok w kolumnie nabywcy, jak
+// w HTML (v1.9.2; do v1.9.1 osobna sekcja na dole). Dane sprzedawcy sprzed korekty
+// (Podmiot1K) stoją od v1.9.2 w bloku sprzedawcy (pdfRenderPodmiotZKorekta).
 function pdfRenderPodmiot2KFull(p2kFullArray) {
   if (!p2kFullArray || p2kFullArray.length === 0) return null;
-
-  let content = [pdfSectionHeader(tUpper('Dane nabywców przed korektą'))];
-
-  for (let i = 0; i < p2kFullArray.length; i++) {
-    const p2k = p2kFullArray[i];
-
-    content.push({ text: `${t('Nabywca')} ${i+1}:`, bold: true, margin: [0, 3, 0, 2] });
-
-    if (p2k.nazwa) content.push({ text: p2k.nazwa, margin: [5, 0, 0, 1] });
-
-    let details = [];
-    if (p2k.nip) details.push(`NIP: ${p2k.nip}`);
-    if (p2k.kodUE && p2k.nrVatUE) details.push(`${t('VAT UE')}: ${p2k.kodUE} ${p2k.nrVatUE}`);
-    if (p2k.kodKrajuId && p2k.nrID) details.push(`ID: ${p2k.kodKrajuId} ${p2k.nrID}`);
-    if (p2k.brakID) details.push(t('(bez identyfikatora)'));
-
-    if (details.length > 0) {
-      content.push({ text: details.join(' • '), margin: [5, 0, 0, 1], fontSize: 7 });
-    }
-
-    if (p2k.idNabywcy) content.push({ text: `${t('ID nabywcy')}: ${p2k.idNabywcy}`, margin: [5, 0, 0, 1], fontSize: 7 });
-
-    if (p2k.adres) {
-      let adresTekst = adresInline(p2k.adres);
-      content.push({ text: adresTekst.trim(), margin: [5, 0, 0, 1], fontSize: 7 });
-      if (p2k.adres.gln) content.push({ text: `GLN: ${p2k.adres.gln}`, margin: [5, 0, 0, 1], fontSize: 7 });
-    }
+  const content = [pdfSectionHeader(tUpper('Dane nabywców przed korektą'), 0)];
+  for (const p2k of p2kFullArray) {
+    content.push({ text: tUpper('Przed korektą'), fontSize: 8, color: '#7f8c8d', margin: [0, 2, 0, 1] });
+    content.push(...pdfRenderPodmiot(p2k, '').slice(1));
   }
-
-  return { stack: content, margin: [0, 0, 0, 4] };
+  return content;
 }
 
+// Strony transakcji — bloki w dwóch kolumnach według roli, jak w HTML (stronyFaHTML).
+// Przy więcej niż dwóch blokach ramka może przejść na następną stronę (Podmiot3 bywa do 100).
+function pdfStrony(lewe, prawe) {
+  const kolumna = bloki => bloki.map((b, i) => ({ stack: Array.isArray(b) ? b : [b], margin: [0, i ? 8 : 0, 0, 0] }));
+  return pdfTwoBox(kolumna(lewe), kolumna(prawe), lewe.length + prawe.length > 2);
+}
+
+// Pasek oznaczeń pod nagłówkiem — adnotacje na „tak" (oznaczeniaFaktury, wspólne z HTML)
+function pdfOznaczenia(a) {
+  const o = oznaczeniaFaktury(a);
+  if (!o.length) return null;
+  return {
+    table: { widths: ['*'], body: [[{ text: o.join('   •   '), bold: true, color: '#1a5276', fontSize: 8, fillColor: '#eaf2f8' }]] },
+    layout: {
+      hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#aed6f1', vLineColor: () => '#aed6f1',
+      paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 3, paddingBottom: () => 3
+    },
+    unbreakable: true,
+    margin: [0, 0, 0, PDF_ODSTEP + 4]
+  };
+}
+
+// Kwota należności pod tabelą VAT (kwotaNaleznosci, wspólne z HTML), tej samej szerokości
+function pdfKwotaNaleznosci(faData, platnosc, rozliczenie, szerokosc) {
+  const k = kwotaNaleznosci(faData, platnosc, rozliczenie, true);
+  if (!k) return null;
+  const stack = [
+    { text: k.etykieta, fontSize: 8, bold: true, color: '#1a5276', alignment: 'right' },
+    { text: k.kwota, fontSize: 15, bold: true, color: '#1a5276', alignment: 'right', margin: [0, 1, 0, 0], preserveWhiteSpace: true }
+  ];
+  if (k.dopiski.length) stack.push({ text: k.dopiski.join('  ·  '), fontSize: 7.5, color: '#555555', alignment: 'right', margin: [0, 2, 0, 0] });
+  return {
+    columns: [
+      { width: '*', text: '' },
+      {
+        width: szerokosc,
+        table: { widths: ['*'], body: [[{ stack }]] },
+        layout: {
+          hLineWidth: () => 1, vLineWidth: () => 1, hLineColor: () => '#1a5276', vLineColor: () => '#1a5276',
+          paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 4, paddingBottom: () => 5
+        }
+      }
+    ],
+    unbreakable: true,
+    margin: [0, 0, 0, 12]
+  };
+}
+
+// null = kolumny „Płatność" nie ma (v1.9.2; do v1.9.1 nagłówek i „—"), jak w HTML.
 function pdfRenderPaymentInfo(p) {
-  if (!p) return { text: "—" };
+  if (!p) return null;
 
   const lbl = txt => ({ text: txt, color: '#555555' });
   const rows = [];
@@ -260,7 +267,7 @@ function pdfRenderPaymentInfo(p) {
   }
   if (p.ipksef) rows.push([lbl('IPKSeF:'), { text: p.ipksef, fontSize: 7 }]);
 
-  if (rows.length === 0) return { text: "—" };
+  if (rows.length === 0) return null;
 
   return {
     table: { widths: ['auto', '*'], body: rows },
@@ -430,56 +437,6 @@ function pdfRenderTransport(tr) {
   return { stack: content, margin: [5, 0, 0, 3] };
 }
 
-// Adnotacje — tylko te na „tak", jak w HTML (renderAdnotacjeHTML). Bez żadnej — null,
-// sekcji nie ma. Do v1.9.0 PDF pokazywał zawsze wszystkie „Nie" i „Nie dotyczy".
-function pdfRenderAdnotacje(a) {
-  if (!a) return null;
-
-  const lbl = txt => ({ text: txt, color: '#555555' });
-  const tak = extra => ({ text: extra ? `${t('Tak')} (${extra})` : t('Tak'), bold: true, color: '#1a5276' });
-
-  const rows = [];
-
-  if (a.p16 === "1")  rows.push([lbl(t('Metoda kasowa') + ':'), tak()]);
-  if (a.p17 === "1")  rows.push([lbl(t('Samofakturowanie') + ':'), tak()]);
-  if (a.p18 === "1")  rows.push([lbl(t('Odwrotne obciążenie') + ':'), tak()]);
-  if (a.p18a === "1") rows.push([lbl(t('Mechanizm podzielonej płatności') + ':'), tak()]);
-  if (a.p23 === "1")  rows.push([lbl(t('Procedura uproszczona WE') + ':'), tak()]);
-
-  if (a.proceduraMarzy && a.proceduraMarzy.wystepuje) {
-    const typy = [];
-    if (a.proceduraMarzy.biuraPodrozy)  typy.push(t("biura podróży"));
-    if (a.proceduraMarzy.towaryUzywane) typy.push(t("towary używane"));
-    if (a.proceduraMarzy.dzielaSztuki)  typy.push(t("dzieła sztuki"));
-    if (a.proceduraMarzy.antyki)        typy.push(t("kolekcjonerskie/antyki"));
-    rows.push([lbl(t('Procedura marży') + ':'), tak(typy.join(', '))]);
-  }
-
-  if (a.zwolnienie && a.zwolnienie.p19) {
-    const podstawa = a.zwolnienie.p19a || a.zwolnienie.p19b || a.zwolnienie.p19c || t('brak podstawy');
-    rows.push([lbl(t('Zwolnienie') + ':'), tak(podstawa)]);
-  }
-
-  if (rows.length === 0) return null;
-
-  const makeKV = (r) => r.length === 0 ? { text: '' } : {
-    table: { widths: ['auto', 'auto'], body: r },
-    layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 4, paddingTop: () => 1, paddingBottom: () => 1 }
-  };
-
-  const col1 = rows.filter((_, i) => i % 3 === 0);
-  const col2 = rows.filter((_, i) => i % 3 === 1);
-  const col3 = rows.filter((_, i) => i % 3 === 2);
-
-  return {
-    stack: [
-      pdfSectionHeader(tUpper('Adnotacje')),
-      { columns: [{ width: '*', stack: [makeKV(col1)] }, { width: '*', stack: [makeKV(col2)] }, { width: '*', stack: [makeKV(col3)] }], columnGap: 15 }
-    ],
-    margin: [0, 0, 0, 4]
-  };
-}
-
 function pdfRenderNoweSrodki(a) {
   if (!a?.noweSrodkiTransportu) return null;
 
@@ -523,37 +480,58 @@ function pdfRenderNoweSrodki(a) {
   return { stack: content, margin: [0, 0, 0, 4] };
 }
 
-function pdfRenderFakturyZaliczkowe(faData) {
-  if (!faData.fakturyZaliczkowe || faData.fakturyZaliczkowe.length === 0) return null;
-
-  let content = [pdfSectionHeader(tUpper('Faktury zaliczkowe'))];
-
-  for (let fz of faData.fakturyZaliczkowe) {
-    if (fz.nrKSeF) {
-      content.push({ text: `KSeF: ${fz.nrKSeF}`, margin: [0, 0, 0, 1] });
-    } else if (fz.nrPoza) {
-      content.push({ text: `${t('poza KSeF')}: ${fz.nrPoza}`, margin: [0, 0, 0, 1] });
-    } else if (fz.znacznik) {
-      content.push({ text: t('(wystawiona poza KSeF)'), margin: [0, 0, 0, 1] });
-    }
-  }
-
-  return { stack: content, margin: [0, 0, 0, 4] };
+// Nagłówek PDF — prawa kolumna (daty, waluta) i linia z numerem KSeF; treść wspólna
+// z HTML (naglowekDaty, naglowekMeta, numerKSeFZPliku w renderer.js), FA(3) i RR.
+function pdfNaglowekDaty(d) {
+  return naglowekDaty(d).map(([e, v]) => e === t('Waluta')
+    ? { text: `${e}: ${v}`, fontSize: 7, color: '#7f8c8d' }
+    : { text: `${e}: ${v}`, fontSize: 8, color: '#2c3e50' });
 }
 
-function pdfRenderDodatkoweInformacje(faData, p1Data) {
+function pdfNaglowekMeta(fileName, naglowekData) {
+  const nr = numerKSeFZPliku(fileName);
+  const ksef = !nr.numer
+    ? [{ text: nr.tekst, fontSize: 8.5, color: '#2c3e50' }]
+    : [{ text: `${t('Nr KSeF')}: `, fontSize: 8.5, color: '#2c3e50' }, { text: nr.numer, fontSize: 8.5, bold: true, color: '#2c3e50' }]
+        .concat(nr.poprawny ? [] : [{ text: ` (${t('błędna suma kontrolna')})`, fontSize: 8.5, color: '#c0392b' }]);
+  const meta = naglowekMeta(naglowekData).map(m => ({ text: '  ·  ' + m, fontSize: 7, color: '#95a5a6' }));
+  return { text: ksef.concat(meta), margin: [0, 0, 0, 12] };
+}
+
+// Pary etykieta–wartość z szarą etykietą (dane faktury, płatność).
+function pdfKvLekka(rows) {
+  return {
+    table: { widths: ['auto', '*'], body: rows.map(([e, v]) => [{ text: e, color: '#555555', noWrap: true }, typeof v === 'string' ? { text: v } : v]) },
+    layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 4, paddingTop: () => 1, paddingBottom: () => 1 }
+  };
+}
+
+// „Dane faktury" — lista wspólna z HTML (daneFakturyWiersze); null = kolumny nie ma.
+function pdfDaneFaktury(d) {
+  const w = daneFakturyWiersze(d);
+  if (w.length === 0) return null;
+  return [pdfSectionHeader(tUpper('Dane faktury')), pdfKvLekka(w.map(([e, linie]) => [e + ':', linie.join('\n')]))];
+}
+
+// Dane faktury i płatność obok siebie; gdy jest tylko jedna, stoi po lewej (jak w HTML).
+function pdfDaneIPlatnosc(dane, platnosc) {
+  if (!dane && !platnosc) return null;
+  return pdfTwoBox(dane || platnosc, dane && platnosc ? platnosc : []);
+}
+
+// Waluta stoi od v1.9.2 tylko w nagłówku, status sprzedawcy tylko w jego bloku — jak w HTML.
+// null = sekcji nie ma.
+function pdfRenderDodatkoweInformacje(faData) {
   let content = [pdfSectionHeader(tUpper('Dodatkowe informacje'))];
   let infoItems = [];
 
-  if (faData.kodWaluty) infoItems.push({ text: `${t('Waluta')}: ${faData.kodWaluty}`, fontSize: 7 });
-  if (faData.wz.length > 0) infoItems.push({ text: `WZ: ${faData.wz.join(', ')}`, fontSize: 7 });
+  if (faData.wz && faData.wz.length > 0) infoItems.push({ text: `WZ: ${faData.wz.join(', ')}`, fontSize: 7 });
   if (faData.fp) infoItems.push({ text: `${t('Faktura do paragonu')}: ${t('Tak')}`, fontSize: 7 });
   if (faData.tp) infoItems.push({ text: `${t('Powiązania')}: ${t('Tak')}`, fontSize: 7 });
   if (faData.zwrotAkcyzy) infoItems.push({ text: `${t('Zwrot akcyzy')}: ${t('Tak')}`, fontSize: 7 });
   if (faData.kursWalutyZ) infoItems.push({ text: `${t('Kurs waluty')}: ${formatLiczbaXml(faData.kursWalutyZ)}`, fontSize: 7 });
   if (faData.p15zk) infoItems.push({ text: `${t('Kwota przed korektą')}: ${formatPrice(faData.p15zk, true)}`, fontSize: 7 });
   if (faData.kursWalutyZK) infoItems.push({ text: `${t('Kurs waluty przed korektą')}: ${formatLiczbaXml(faData.kursWalutyZK)}`, fontSize: 7 });
-  if (p1Data?.status) infoItems.push({ text: `${t('Status sprzedawcy')}: ${t(taxpayerStatusMap[p1Data.status]) || p1Data.status}`, fontSize: 7 });
   if (faData.okresFaKorygowanej) infoItems.push({ text: `${t('Okres korekty')}: ${faData.okresFaKorygowanej}`, fontSize: 7 });
 
   if (infoItems.length > 0) {
@@ -655,6 +633,7 @@ function pdfRenderDodatkoweInformacje(faData, p1Data) {
 	}
   }
 
+  if (content.length === 1) return null;   // sam nagłówek sekcji
   return { stack: content, margin: [0, 0, 0, 3] };
 }
 
@@ -814,7 +793,8 @@ function pdfBox(content, breakable) {
   return box;
 }
 
-function pdfTwoBox(leftContent, rightContent) {
+// breakable — ramka może przejść na następną stronę (strony transakcji z wieloma blokami)
+function pdfTwoBox(leftContent, rightContent, breakable) {
   const left = Array.isArray(leftContent) ? leftContent : [leftContent];
   const right = Array.isArray(rightContent) ? rightContent : [rightContent];
   // Twarde 50/50 niezależnie od długości treści. Samo '*' w pdfmake potrafi
@@ -837,39 +817,21 @@ function pdfTwoBox(leftContent, rightContent) {
       paddingTop: function() { return 2; },
       paddingBottom: function() { return 3; }
     },
-    unbreakable: true,
+    unbreakable: !breakable,
     margin: [0, 0, 0, PDF_ODSTEP]
   };
 }
 
-// Efektywna cena jednostkowa po rabacie = kwotaNetto / ilość. Zwraca liczbę tylko
-// gdy rzeczywiście jest rabat (cena × ilość ≠ kwotaNetto). Działa dla obu źródeł
-// rabatu (jawne P_10 oraz rabat zaszyty w kwotaNetto). Lustro renderer.js.
-function pdfRabatEffectivePrice(w) {
-  if (w.czyMarza) return null;
-  const il = parseFloat(w.ilosc) || 0;
-  const cN = parseFloat(w.cenaNetto) || 0;
-  const kwN = parseFloat(w.kwotaNetto) || 0;
-  const expected = cN * il;
-  if (il > 0 && expected > 0.01 && Math.abs(expected - kwN) > 0.01) {
-    return kwN / il;
-  }
-  return null;
-}
-
-// Czy któryś wiersz ma rabat? Decyduje, czy w tabeli pojawia się kolumna
-// "Cena po rabacie" (analogicznie do hasAnyRabat w renderer.js).
-function pdfHasAnyRabat(wiersze) {
-  return wiersze.some(w => pdfRabatEffectivePrice(w) !== null);
-}
-
-function pdfCreateTableBody(wiersze, rodzaj, showRabatCol, showDiffRows) {
+// kol — kolumnyPozycji() z renderer.js: Indeks, EAN/GTIN i „Cena po rabacie" tylko z treścią
+function pdfCreateTableBody(wiersze, rodzaj, kol, showDiffRows) {
   // Twardy \n w nagłówkach wielowyrazowych — pdfmake z 'auto' i miękkim wrapem
   // rezerwuje dużo zapasu (mierzy całość przed łamaniem). Wymuszony break sprawia,
   // że kolumna mierzy się po dłuższej z linii, nie po całym napisie.
-  const header = showRabatCol
-    ? ['#', t('Opis / GTU'), t('Indeks'), 'GTIN', t('Ilość'), t('JM'), tWrap('Cena netto', '\n'), tWrap('Cena po rabacie', '\n'), tWrap('Wart. netto', '\n'), t('VAT%'), t('VAT'), tWrap('Wart. brutto', '\n')]
-    : ['#', t('Opis / GTU'), t('Indeks'), 'GTIN', t('Ilość'), t('JM'), tWrap('Cena netto', '\n'), tWrap('Wart. netto', '\n'), t('VAT%'), t('VAT'), tWrap('Wart. brutto', '\n')];
+  const header = ['#', t('Opis / GTU')]
+    .concat(kol.indeks ? [t('Indeks')] : [], kol.gtin ? ['EAN/GTIN'] : [])
+    .concat([t('Ilość'), t('JM'), tWrap('Cena netto', '\n')])
+    .concat(kol.rabat ? [tWrap('Cena po rabacie', '\n')] : [])
+    .concat([tWrap('Wart. netto', '\n'), t('VAT%'), t('VAT'), tWrap('Wart. brutto', '\n')]);
   // fontSize: 7 nadpisuje styl 'tableHeader' (8) lokalnie — tylko dla tej tabeli,
   // VAT summary i inne tabele zachowują domyślny rozmiar 8.
   const body = [header.map(h => ({ text: h, style: 'tableHeader', fontSize: 7 }))];
@@ -878,8 +840,8 @@ function pdfCreateTableBody(wiersze, rodzaj, showRabatCol, showDiffRows) {
     const grouped = groupCorrectionRows(wiersze);
     for (const item of grouped) {
       if (item.type === 'pair') {
-        body.push(pdfRowArray(item.before, true, showRabatCol));
-        body.push(pdfRowArray(item.after, false, showRabatCol));
+        body.push(pdfRowArray(item.before, true, kol));
+        body.push(pdfRowArray(item.after, false, kol));
 
         const diffNet = item.after.kwotaNetto - item.before.kwotaNetto;
         const diffVat = item.after.kwotaVat - item.before.kwotaVat;
@@ -894,15 +856,18 @@ function pdfCreateTableBody(wiersze, rodzaj, showRabatCol, showDiffRows) {
             ? item.before.stawkaVatDisplay
             : '—';
           // Pusta komórka w kolumnie "Cena po rabacie" dla wiersza RÓŻNICA — analogicznie do HTML.
+          const span = 1 + (kol.indeks ? 1 : 0) + (kol.gtin ? 1 : 0);
           const diffRow = [
             { text: '', alignment: 'center' },
-            { text: t('RÓŻNICA'), colSpan: 2 }, { text: '' },
-            { text: '', alignment: 'center' },
+            { text: t('RÓŻNICA'), colSpan: span }
+          ];
+          for (let i = 1; i < span; i++) diffRow.push({ text: '' });
+          diffRow.push(
             { text: diffQty !== 0 ? fmtQty(diffQty, true) : '', alignment: 'right' },
             { text: '—', alignment: 'center' },
             { text: diffPrice !== 0 ? formatCena(diffPrice, true) : '', alignment: 'right' }
-          ];
-          if (showRabatCol) diffRow.push({ text: '', alignment: 'right' });
+          );
+          if (kol.rabat) diffRow.push({ text: '', alignment: 'right' });
           diffRow.push(
             { text: diffNet !== 0 ? formatPrice(diffNet, true) : '', alignment: 'right' },
             { text: stawkaRoznicowa, alignment: 'center' },
@@ -912,16 +877,16 @@ function pdfCreateTableBody(wiersze, rodzaj, showRabatCol, showDiffRows) {
           body.push(diffRow);
         }
       } else {
-        body.push(pdfRowArray(item.row, item.isBefore, showRabatCol));
+        body.push(pdfRowArray(item.row, item.isBefore, kol));
       }
     }
   } else {
-    for (let w of wiersze) body.push(pdfRowArray(w, false, showRabatCol));
+    for (let w of wiersze) body.push(pdfRowArray(w, false, kol));
   }
   return body;
 }
 
-function pdfRowArray(w, isBefore, showRabatCol = false) {
+function pdfRowArray(w, isBefore, kol) {
   // Opis z dodatkami. fontSize 7 (zmniejszony o 1 vs domyślne 8) — żeby zmieścić kolumnę "Cena po rabacie".
   let opisFragmenty = [{ text: w.opis || '', fontSize: 7 }];
   // Dopiski — ta sama lista co w HTML (dodatkiWiersza w renderer.js)
@@ -957,14 +922,16 @@ function pdfRowArray(w, isBefore, showRabatCol = false) {
 
   const row = [
     { text: w.nrWiersza || '', alignment: 'center' },
-    { text: opisFragmenty },
-    { text: w.indeks || '—' },
-    { text: w.gtin || '—' },
+    { text: opisFragmenty }
+  ];
+  if (kol.indeks) row.push({ text: w.indeks || '—' });
+  if (kol.gtin) row.push({ text: w.gtin || '—' });
+  row.push(
     { text: fmtQty(w.iloscXml, true), alignment: 'right' },
     { text: w.jednostka || '', alignment: 'center' },
     { text: cenaText, alignment: 'right', preserveWhiteSpace: true }
-  ];
-  if (showRabatCol) row.push(rabatCell);
+  );
+  if (kol.rabat) row.push(rabatCell);
   row.push(
     nettoText,
     { text: w.stawkaVatDisplay, alignment: 'center' },
@@ -1085,7 +1052,8 @@ function pdfRenderZamowienie(zamowienieData) {
 
   // Kolumna "VAT" tylko z P_11VatZ, lista dodatków wspólna z HTML (renderer.js)
   const kolumnaVat = zamowienieMaKwotyVat(zamowienieData);
-  const naglowek = [t('Lp.'), t('Opis'), t('Indeks'), t('Ilość'), t('JM'), t('Cena'), t('Netto'), t('VAT%')];
+  const kolumnaIndeks = zamowienieMaIndeks(zamowienieData);   // jak w HTML (v1.9.2)
+  const naglowek = [t('Lp.'), t('Opis')].concat(kolumnaIndeks ? [t('Indeks')] : [], [t('Ilość'), t('JM'), t('Cena'), t('Netto'), t('VAT%')]);
   if (kolumnaVat) naglowek.push(t('VAT'));
   naglowek.push(t('Numer umowy/UUID'));   // UU_IDZ — bywa nośnikiem numeru zamówienia/umowy
   const tableBody = [naglowek];
@@ -1102,16 +1070,13 @@ function pdfRenderZamowienie(zamowienieData) {
       opis += ' ' + t('(przed korektą)');
     }
 
-    const wiersz = [
-      w.nrWiersza || '',
-      opis,
-      w.indeks || '—',
+    const wiersz = [w.nrWiersza || '', opis].concat(kolumnaIndeks ? [w.indeks || '—'] : [], [
       fmtQty(w.ilosc, true),
       w.jednostka || '',
       formatCena(w.cenaNetto, true),
       formatPrice(w.kwotaNetto, true),
       w.stawkaVatDisplay || ''
-    ];
+    ]);
     if (kolumnaVat) wiersz.push(w.kwotaVatXml ? formatPrice(w.kwotaVatXml, true) : '—');
     wiersz.push(w.uuid);
     tableBody.push(wiersz);
@@ -1210,8 +1175,6 @@ function generatePdfWithPdfMake(action = 'download') {
     const xmlHash = calculateXmlHash(currentXmlContent);
     const unknownElements = findUnknownFakturaElements(currentXml);
     const nipSprzedawcy = p1Data?.nip;
-    const ksefNumber = extractKSeFNumberFromFilename(currentFileName);
-    const isValidKSeF = ksefNumber && isValidKSeFNumber(ksefNumber);
 
     // Definicja dokumentu
     const docDefinition = {
@@ -1275,12 +1238,7 @@ function generatePdfWithPdfMake(action = 'download') {
           {
             border: [false, false, false, false],
             alignment: 'right',
-            stack: [
-              { text: `${t('Data wystawienia')}: ${faData.dataWystawienia}`, fontSize: 8, color: '#2c3e50' },
-              faData.dataSprzedazy ? { text: `${t('Data sprzedaży')}: ${faData.dataSprzedazy}`, fontSize: 8, color: '#555' } : { text: '' },
-              faData.okresSprzedazy ? { text: `${t('Okres')}: ${faData.okresSprzedazy.od} – ${faData.okresSprzedazy.do}`, fontSize: 7, color: '#666' } : { text: '' },
-              { text: `${t('Waluta')}: ${faData.kodWaluty}`, fontSize: 7, color: '#7f8c8d' }
-            ]
+            stack: pdfNaglowekDaty(faData)   // data z miejscem wystawienia, sprzedaż/okres, waluta
           }
         ]]
       },
@@ -1288,103 +1246,56 @@ function generatePdfWithPdfMake(action = 'download') {
       margin: [0, 0, 0, 3]
     });
 
-    // Linia rozdzielająca + metadane KSeF
+    // Linia rozdzielająca + numer KSeF (czytelnie), system i data wytworzenia (drobno)
     docDefinition.content.push({
       canvas: [{ type: 'line', x1: 0, y1: 0, x2: 545, y2: 0, lineWidth: 0.5, lineColor: '#bdc3c7' }],
       margin: [0, 0, 0, 3]
     });
-    let metaItems = [];
-    if (isValidKSeF) metaItems.push(`${t('Nr KSeF')}: ${ksefNumber}`);
-    else if (ksefNumber) metaItems.push(`${t('Nr KSeF')}: ${ksefNumber} (${t('błędna suma kontrolna')})`);
-    else metaItems.push(t('brak numeru KSeF w nazwie pliku'));
-    if (naglowekData?.systemInfo) metaItems.push(`${t('System')}: ${naglowekData.systemInfo}`);
-    if (naglowekData?.dataWytworzenia) metaItems.push(`${t('Wytworzono')}: ${formatDataCzas(naglowekData.dataWytworzenia)}`);
-    docDefinition.content.push({ text: metaItems.join('  ·  '), fontSize: 7, color: '#95a5a6', margin: [0, 0, 0, 12] });
+    docDefinition.content.push(pdfNaglowekMeta(currentFileName, naglowekData));
 
-    // Sprzedawca i nabywca
-    docDefinition.content.push(pdfTwoBox(
-      pdfRenderPodmiot(p1Data, tUpper('Sprzedawca')),
-      p2kData ? pdfRenderPodmiotZKorekta(p2kData, p2Data) : pdfRenderPodmiot(p2Data, tUpper('Nabywca'))
-    ));
+    // Kolejność sekcji (v1.9.2) — ta sama co w HTML (render() w renderer.js): pasek oznaczeń,
+    // strony transakcji, dane faktury i płatność, pozycje, zamówienie, tabela VAT, kwota,
+    // walidator, rozliczenie, zaliczki częściowe, dodatkowe informacje, warunki transakcji,
+    // nowe środki transportu, załączniki, stopka, weryfikacja.
 
-    // Podmiot upoważniony
-    if (puData) {
-      const puContent = pdfRenderPodmiotUpowazniony(puData);
-      if (puContent) docDefinition.content.push(pdfBox(puContent));
-    }
+    // Pasek oznaczeń — adnotacje na „tak" (do v1.9.1 sekcja „Adnotacje" na dole)
+    const oznaczenia = pdfOznaczenia(adnotacjeData);
+    if (oznaczenia) docDefinition.content.push(oznaczenia);
 
-    // Podmioty trzecie - parami obok siebie
-    const p3Contents = p3DataArray.map((d, i) => pdfRenderPodmiot3(d, p2kPary.dlaPodmiot3.get(i))).filter(c => c);
-    for (let i = 0; i < p3Contents.length; i += 2) {
-      if (p3Contents[i + 1]) {
-        docDefinition.content.push(pdfTwoBox(p3Contents[i], p3Contents[i + 1]));
-      } else {
-        docDefinition.content.push(pdfTwoBox(p3Contents[i], []));
-      }
-    }
+    // Strony transakcji — kolumny według roli (stronyFaHTML w renderer.js): sprzedawca
+    // (z danymi sprzed korekty), podmiot upoważniony i Podmiot3 po stronie sprzedawcy po
+    // lewej; nabywca, Podmiot3 po stronie nabywcy i dane nabywców sprzed korekty bez pary po prawej
+    const lewe = [faData.podmiot1K
+      ? pdfRenderPodmiotZKorekta(faData.podmiot1K, p1Data, tUpper('Sprzedawca'))
+      : pdfRenderPodmiot(p1Data, tUpper('Sprzedawca'))];
+    const prawe = [p2kData
+      ? pdfRenderPodmiotZKorekta(p2kData, p2Data, tUpper('Nabywca'))
+      : pdfRenderPodmiot(p2Data, tUpper('Nabywca'))];
+    const puContent = pdfRenderPodmiotUpowazniony(puData);
+    if (puContent) lewe.push(puContent);
+    p3DataArray.forEach((d, i) => {
+      const blok = pdfRenderPodmiot3(d, p2kPary.dlaPodmiot3.get(i));
+      if (blok) (podmiot3PoStronieSprzedawcy(d) ? lewe : prawe).push(blok);
+    });
+    const p2kBezPary = pdfRenderPodmiot2KFull(p2kPary.bezPary);
+    if (p2kBezPary) prawe.push(p2kBezPary);
+    docDefinition.content.push(pdfStrony(lewe, prawe));
 
-    // Dane faktury i płatność
-    const faKvRows = [
-      [{ text: t('Numer') + ':', color: '#555555' }, { text: faData.nrFaktury || '—', bold: true }],
-      [{ text: t('Data wystawienia') + ':', color: '#555555' }, { text: faData.dataWystawienia + (faData.miejsceWystawienia ? ', ' + faData.miejsceWystawienia : '') }]
-    ];
-    if (faData.dataSprzedazy) faKvRows.push([{ text: t('Data sprzedaży') + ':', color: '#555555' }, { text: faData.dataSprzedazy }]);
-    if (faData.okresSprzedazy) faKvRows.push([{ text: t('Okres sprzedaży') + ':', color: '#555555' }, { text: `${faData.okresSprzedazy.od} – ${faData.okresSprzedazy.do}` }]);
-
-    if (faData.rodzaj.startsWith("KOR") && faData.daneKorygowane.length > 0) {
-      if (faData.typKorekty) faKvRows.push([{ text: t('Typ korekty') + ':', color: '#555555' }, { text: faData.typKorektyDisplay }]);
-    }
-    // Poprawny numer przy korekcie błędnego numeru faktury — jak w HTML
-    if (faData.nrFaKorygowany) faKvRows.push([{ text: t('Poprawny numer faktury korygowanej') + ':', color: '#555555' }, { text: faData.nrFaKorygowany }]);
-
-    if (faData.przyczynaKorekty) faKvRows.push([{ text: t('Przyczyna korekty') + ':', color: '#555555' }, { text: faData.przyczynaKorekty }]);
-
-    const daneFakturyKV = {
-      table: { widths: ['auto', '*'], body: faKvRows },
-      layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 4, paddingTop: () => 1, paddingBottom: () => 1 }
-    };
-
-    docDefinition.content.push(pdfTwoBox(
-      [pdfSectionHeader(tUpper('Dane faktury')), daneFakturyKV],
-      [pdfSectionHeader(tUpper('Płatność')), pdfRenderPaymentInfo(platnoscData)]
-    ));
-
-    // Korygowane faktury — pełna szerokość, jedna na wiersz
-    if (faData.rodzaj.startsWith("KOR") && faData.daneKorygowane.length > 0) {
-      const korBody = faData.daneKorygowane.map(dk => {
-        const ksefCell = dk.nrKSeF
-          ? { text: dk.nrKSeF, fontSize: 7, color: '#555555' }
-          : dk.pozaKSeF
-            ? { text: t('(poza KSeF)'), fontSize: 7, color: '#888888', italics: true }
-            : { text: '' };
-        return [
-          { text: dk.nr, bold: true },
-          { text: `${t('z dnia')} ${dk.data}`, color: '#555555' },
-          ksefCell
-        ];
-      });
-      docDefinition.content.push({
-        stack: [
-          pdfSectionHeader(tUpper('Korygowane faktury')),
-          {
-            table: { widths: ['auto', 'auto', '*'], body: korBody },
-            layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 12, paddingTop: () => 1, paddingBottom: () => 1 }
-          }
-        ],
-        margin: [0, 0, 0, PDF_ODSTEP]
-      });
-    }
+    // Dane faktury i płatność — numer i daty są w nagłówku; korygowane faktury, korekta
+    // i faktury zaliczkowe w „Dane faktury" (lista wspólna z HTML), każda kolumna tylko z treścią
+    const platnoscPdf = pdfRenderPaymentInfo(platnoscData);
+    const daneIPlatnosc = pdfDaneIPlatnosc(pdfDaneFaktury(faData),
+      platnoscPdf ? [pdfSectionHeader(tUpper('Płatność')), platnoscPdf] : null);
+    if (daneIPlatnosc) docDefinition.content.push(daneIPlatnosc);
 
     // Tabela z wierszami. fontSize: 7 propaguje do komórek bez własnego fontSize
     // — czcionka mniejsza o 1 vs domyślne 8, żeby kolumna "Cena po rabacie" miała miejsce.
-    const showRabatCol = pdfHasAnyRabat(wierszeArray);
+    const kol = kolumnyPozycji(wierszeArray);   // wspólne z HTML (renderer.js)
     // Wiersze RÓŻNICA tylko gdy suma delt zgadza się z deklaracją P_13/P_14/P_15
     // (correctionDiffRowsAllowed w renderer.js — wspólne źródło prawdy z HTML).
     const showDiffRows = correctionDiffRowsAllowed(faData, wierszeArray);
-    const tableBody = pdfCreateTableBody(wierszeArray, faData.rodzaj, showRabatCol, showDiffRows);
-    const colWidths = showRabatCol
-      ? ['auto', '*', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto']
-      : ['auto', '*', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'];
+    const tableBody = pdfCreateTableBody(wierszeArray, faData.rodzaj, kol, showDiffRows);
+    const colWidths = ['auto', '*'].concat(Array(tableBody[0].length - 2).fill('auto'));
     // Bez wierszy nie renderujemy tabeli — same nagłówki kolumn (analogicznie do HTML).
     if (wierszeArray.length > 0) docDefinition.content.push({
       fontSize: 7,
@@ -1406,17 +1317,28 @@ function generatePdfWithPdfMake(action = 'download') {
       margin: [0, 3, 0, 6]
     });
 
+    // Zamówienie — treść faktury zaliczkowej (ZAL, KOR_ZAL), zaraz po pozycjach (do v1.9.1
+    // pod „Dodatkowymi informacjami"); długa tabela może przejść na następną stronę
+    const zamowienieData = parseZamowienie(faNode.getElementsByTagNameNS(ns, "Zamowienie")[0]);
+    const zamowienieContent = zamowienieData ? pdfRenderZamowienie(zamowienieData) : null;
+    if (zamowienieContent) docDefinition.content.push(pdfBox(zamowienieContent, true));
+
     // Podsumowanie VAT - wyrównane do prawej. Bez danych (brak P_13/P_14, P_15 = 0)
     // pomijamy — hasVatSummaryData w renderer.js, wspólne źródło prawdy z HTML.
     // Z kolumną "VAT w PLN" tabela ma pięć kolumn — przy 45% szerokości kolumna
     // z nazwą kategorii zostałaby ściśnięta do kilku znaków.
+    const szerokoscPodsumowania = vatSummaryHasPln(faData) ? '58%' : '45%';
     if (hasVatSummaryData(faData)) docDefinition.content.push({
       columns: [
         { width: '*', text: '' },
-        { width: vatSummaryHasPln(faData) ? '58%' : '45%', stack: [pdfVatSummary(faData)] }
+        { width: szerokoscPodsumowania, stack: [pdfVatSummary(faData)] }
       ],
-      margin: [0, 0, 0, 10]
+      margin: [0, 0, 0, 6]
     });
+
+    // Kwota należności pod tabelą VAT (v1.9.2), tej samej szerokości
+    const kwotaBlok = pdfKwotaNaleznosci(faData, platnoscData, rozliczenieData, szerokoscPodsumowania);
+    if (kwotaBlok) docDefinition.content.push(kwotaBlok);
 
     // Walidacja spójności nagłówka ΣP_13+ΣP_14 vs P_15 (tylko przy niezgodności)
     const headerCheck = pdfVatHeaderConsistencyCheck(faData);
@@ -1425,39 +1347,21 @@ function generatePdfWithPdfMake(action = 'download') {
     // Rozliczenie
     if (rozliczenieData) docDefinition.content.push(pdfBox(pdfRenderRozliczenie(rozliczenieData)));
 
-    // Dodatkowe informacje (może być dzielona na strony)
-    if (p1Data || faData.dodatkoweOpisy.length > 0) docDefinition.content.push(pdfBox(pdfRenderDodatkoweInformacje(faData, p1Data), true));
-
     // Zaliczki częściowe
     const zaliczkiContent = pdfRenderZaliczkaCzesciowa(faData.zaliczkiCzesciowe);
     if (zaliczkiContent) docDefinition.content.push(pdfBox(zaliczkiContent));
 
-    // Dane sprzedawcy przed korektą
-    const p1kContent = pdfRenderPodmiot1K(faData.podmiot1K);
-    if (p1kContent) docDefinition.content.push(pdfBox(p1kContent));
-
-    // Rozszerzone dane nabywców przed korektą
-    const p2kFullContent = pdfRenderPodmiot2KFull(p2kPary.bezPary);
-    if (p2kFullContent) docDefinition.content.push(pdfBox(p2kFullContent));
+    // Dodatkowe informacje (może być dzielona na strony)
+    const dodatkoweContent = pdfRenderDodatkoweInformacje(faData);   // null = brak sekcji
+    if (dodatkoweContent) docDefinition.content.push(pdfBox(dodatkoweContent, true));
 
     // Warunki transakcji
     const warunkiContent = pdfRenderWarunkiTransakcji(warunkiData);   // null, gdy nic do pokazania
     if (warunkiContent) docDefinition.content.push(pdfBox(warunkiContent));
 
-    // Adnotacje i nowe środki transportu — tylko gdy jest coś na „tak" (null = brak sekcji)
-    const adnotacjeContent = pdfRenderAdnotacje(adnotacjeData);
-    if (adnotacjeContent) docDefinition.content.push(pdfBox(adnotacjeContent));
+    // Nowe środki transportu — tylko z danymi pojazdów (null = brak sekcji)
     const noweSrodkiContent = pdfRenderNoweSrodki(adnotacjeData);
     if (noweSrodkiContent) docDefinition.content.push(pdfBox(noweSrodkiContent));
-
-    // Faktury zaliczkowe
-    if (faData.fakturyZaliczkowe.length > 0) docDefinition.content.push(pdfBox(pdfRenderFakturyZaliczkowe(faData)));
-
-    const zamowienieData = parseZamowienie(faNode.getElementsByTagNameNS(ns, "Zamowienie")[0]);
-    if (zamowienieData) {
-      const zamowienieContent = pdfRenderZamowienie(zamowienieData);
-      if (zamowienieContent) docDefinition.content.push(pdfBox(zamowienieContent));
-    }
 
     // Załącznik
     if (zalacznikData) docDefinition.content.push(pdfBox(pdfRenderZalacznik(zalacznikData)));
@@ -1572,17 +1476,22 @@ function changeInvoiceLang(code) {
   const pagesEl = document.getElementById('pages');
   if (!pagesEl || pagesEl.children.length === 0) return;
 
-  // Stan przełączników, pozycję strony i AKTYWNY PANEL zachowujemy. render() kończy się
-  // switchTab('faktura'), a język zmienia się też w panelach „Eksport PDF" i „Wiele
-  // faktur" — do v1.9.0 wyrzucało to użytkownika do wizualizatora, gdy wisiała w nim
-  // faktura. Podgląd przerysowujemy w tle, żeby po powrocie był w wybranym języku.
+  przerysujPodglad();
+}
+
+// Ponowny render faktury z podglądu (zmiana języka, wpisany numer KSeF). Stan przełączników,
+// pozycję strony i AKTYWNY PANEL zachowujemy. render() kończy się switchTab('faktura'),
+// a język zmienia się też w panelach „Eksport PDF" i „Wiele faktur" — do v1.9.0 wyrzucało
+// to użytkownika do wizualizatora, gdy wisiała w nim faktura. Podgląd przerysowujemy
+// w tle, żeby po powrocie był w wybranym języku.
+function przerysujPodglad() {
   const rdToggle = document.getElementById('rowDetailsToggle');
   const rdWasChecked = rdToggle ? rdToggle.checked : false;
   const scrollY = window.scrollY;
   const aktywny = document.querySelector('.panel.active');
   const zakladka = aktywny ? aktywny.id.replace(/^panel-/, '') : 'faktura';
 
-  render(currentXml, currentFileName, currentXmlContent);
+  renderAny(currentXml, detectDocType(currentXml), currentFileName, currentXmlContent);
 
   if (rdToggle && rdWasChecked) {
     rdToggle.checked = true;
@@ -1590,6 +1499,41 @@ function changeInvoiceLang(code) {
   }
   if (zakladka !== 'faktura') switchTab(zakladka);
   window.scrollTo(0, scrollY);
+}
+
+// ============================================================================
+// NUMER KSeF WPISANY RĘCZNIE (v1.9.2)
+// ============================================================================
+// Numeru KSeF nie ma w XML — KSeF nadaje go po przyjęciu faktury — a strona nie pobierze go
+// sama: API KSeF wymaga logowania, a strona weryfikacji MF nie wysyła nagłówka CORS. Gdy nie
+// ma go w nazwie pliku, użytkownik wkleja go z tej strony (link pod kodem QR) w pole w belce.
+// Sprawdzamy format i sumę kontrolną CRC-8 (zły numer nie wchodzi); NIP z początku numeru,
+// którego nie ma wśród stron faktury, daje tylko ostrzeżenie. Pusty = powrót do nazwy pliku.
+function ustawNumerKSeF(wartosc) {
+  if (!currentXml) return;
+  const msg = document.getElementById('ksefNumMsg');
+  const komunikat = (tekst, klasa) => { if (msg) { msg.textContent = tekst; msg.className = 'ksef-num-msg' + (klasa ? ' ' + klasa : ''); } };
+  const numer = String(wartosc || '').replace(/\s+/g, '').toUpperCase();
+  if (numer === '') {
+    numerKSeFWpisany = null;
+    komunikat('');
+    przerysujPodglad();
+    return;
+  }
+  if (!/^\d{10}-\d{8}-[0-9A-F]{12}-[0-9A-F]{2}$/.test(numer)) {
+    komunikat('To nie jest numer KSeF — wzór: NIP-RRRRMMDD-XXXXXXXXXXXX-XX.', 'blad');
+    return;
+  }
+  if (!isValidKSeFNumber(numer)) {
+    komunikat('Błędna suma kontrolna — sprawdź, czy numer jest przepisany bez pomyłki.', 'blad');
+    return;
+  }
+  numerKSeFWpisany = numer;
+  const nip = numer.slice(0, 10);
+  const nipy = Array.from(currentXml.getElementsByTagNameNS(currentXml.documentElement.namespaceURI, 'NIP')).map(e => e.textContent.trim());
+  if (nipy.includes(nip)) komunikat('Numer KSeF przyjęty — jest w podglądzie i w PDF.', 'ok');
+  else komunikat(`Uwaga: NIP ${nip} z numeru nie występuje wśród stron tej faktury — sprawdź, czy to numer tej faktury.`, 'ostrzezenie');
+  przerysujPodglad();
 }
 
 // ============================================================================
@@ -1668,6 +1612,7 @@ function loadSampleFile(url, name) {
         currentXml = xml;
         currentXmlContent = xmlContent;
         currentFileName = name;
+        zapomnijNumerKSeF();
         applyLangVisibility(typ);
         switchTab('faktura');
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1692,16 +1637,18 @@ function downloadSamplePdf() {
 // przycisk PDF w wizualizatorze pobierał potem PDF innej faktury niż widoczna, a zmiana
 // języka podmieniała podgląd na fakturę z innego panelu.
 function pdfZPliku(xml, xmlContent, fileName, action) {
-  const zapis = { xml: currentXml, xmlContent: currentXmlContent, fileName: currentFileName };
+  const zapis = { xml: currentXml, xmlContent: currentXmlContent, fileName: currentFileName, numer: numerKSeFWpisany };
   currentXml = xml;
   currentXmlContent = xmlContent;
   currentFileName = fileName;
+  numerKSeFWpisany = null;   // numer wpisany w wizualizatorze dotyczy tylko faktury w podglądzie (v1.9.2)
   try {
     generateAnyPdf(action);
   } finally {
     currentXml = zapis.xml;
     currentXmlContent = zapis.xmlContent;
     currentFileName = zapis.fileName;
+    numerKSeFWpisany = zapis.numer;
     // detectDocType przestawia globalne `ns` (pułapka 30) — wraca do faktury z podglądu
     if (currentXml) detectDocType(currentXml);
   }
@@ -1725,6 +1672,7 @@ document.getElementById("fileInput").addEventListener("change", function() {
 
       currentXml = xml;
       currentXmlContent = xmlContent;
+      zapomnijNumerKSeF();
       applyLangVisibility(typ);
 
       renderAny(xml, typ, currentFileName, xmlContent);
@@ -2100,8 +2048,9 @@ function pdfRenderRRPodmiotZKorekta(przed, po, tytul) {
 
 // Płatność RR. Rozdzielamy rachunki wprost — pomylenie kierunku to najgroźniejszy
 // błąd w tym dokumencie: przelew idzie do ROLNIKA (RachunekBankowy1).
+// null = kolumny „Płatność" nie ma (v1.9.2), jak w HTML i w FA(3).
 function pdfRenderRRPaymentInfo(pl) {
-  if (!pl) return [{ text: 'Brak danych o płatności', italics: true, color: '#888888' }];
+  if (!pl) return null;
 
   const rows = [];
   if (pl.platnoscInna && pl.opisPlatnosci) rows.push(['Forma:', pl.opisPlatnosci]);
@@ -2125,7 +2074,7 @@ function pdfRenderRRPaymentInfo(pl) {
       : { text: pl.linkDoPlatnosci, fontSize: 7 }]);
   }
 
-  if (rows.length === 0) return [{ text: 'Brak danych o płatności', italics: true, color: '#888888' }];
+  if (rows.length === 0) return null;
   return [pdfKvTable(rows.map(([k, v]) => [{ text: k, color: '#555555' }, typeof v === 'string' ? { text: v } : v]))];
 }
 
@@ -2224,16 +2173,18 @@ function pdfRRSummary(rrData) {
     { l: 'Kwota należności ogółem', v: rrData.naleznoscOgolem, w: rrData.naleznoscOgolemW, sum: true }
   ];
 
+  // „Kwota należności ogółem" wyróżniona (v1.9.2), jak w HTML — odpowiednik bloku kwoty w FA(3)
   for (const r of wiersze) {
+    const wyr = r.sum ? { bold: true, fontSize: 10, color: '#1a5276' } : {};
     const row = [
-      { text: r.l, bold: !!r.sum },
-      { text: formatPrice(r.v, true), alignment: 'right', bold: !!r.sum, preserveWhiteSpace: true }
+      Object.assign({ text: r.l }, wyr),
+      Object.assign({ text: formatPrice(r.v, true), alignment: 'right', preserveWhiteSpace: true }, wyr)
     ];
     if (czyKolumnaW) {
-      row.push({
+      row.push(Object.assign({
         text: (parseFloat(r.w) || 0) !== 0 ? formatPrice(r.w, true) : '—',
-        alignment: 'right', bold: !!r.sum, preserveWhiteSpace: true
-      });
+        alignment: 'right', preserveWhiteSpace: true
+      }, wyr));
     }
     body.push(row);
   }
@@ -2397,8 +2348,6 @@ function generateRRPdfWithPdfMake(action = 'download') {
     const unknownElements = findUnknownFakturaElements(xml);
     // Link weryfikacyjny odnosi się do WYSTAWCY — w VAT RR jest nim nabywca (Podmiot2)
     const nipWystawcy = p2Data && p2Data.nip;
-    const ksefNumber = extractKSeFNumberFromFilename(currentFileName);
-    const isValidKSeF = ksefNumber && isValidKSeFNumber(ksefNumber);
     const jestKorekta = rrData.rodzaj === 'KOR_VAT_RR';
 
     const docDefinition = {
@@ -2461,11 +2410,7 @@ function generateRRPdfWithPdfMake(action = 'download') {
           {
             border: [false, false, false, false],
             alignment: 'right',
-            stack: [
-              { text: `Data wystawienia: ${rrData.dataWystawienia}`, fontSize: 8, color: '#2c3e50' },
-              rrData.dataNabycia ? { text: `Data nabycia: ${rrData.dataNabycia}`, fontSize: 8, color: '#555' } : { text: '' },
-              { text: `Waluta: ${rrData.kodWaluty}`, fontSize: 7, color: '#7f8c8d' }
-            ]
+            stack: pdfNaglowekDaty(rrData)   // data wystawienia z miejscem, data nabycia (P_4A), waluta
           }
         ]]
       },
@@ -2478,73 +2423,27 @@ function generateRRPdfWithPdfMake(action = 'download') {
       margin: [0, 0, 0, 3]
     });
 
-    const metaItems = [];
-    if (isValidKSeF) metaItems.push(`Nr KSeF: ${ksefNumber}`);
-    else if (ksefNumber) metaItems.push(`Nr KSeF: ${ksefNumber} (błędna suma kontrolna)`);
-    else metaItems.push('brak numeru KSeF w nazwie pliku');
-    if (naglowekData && naglowekData.systemInfo) metaItems.push(`System: ${naglowekData.systemInfo}`);
-    if (naglowekData && naglowekData.dataWytworzenia) {
-      metaItems.push('Wytworzono: ' + formatDataCzas(naglowekData.dataWytworzenia));
-    }
-    docDefinition.content.push({ text: metaItems.join('  ·  '), fontSize: 7, color: '#95a5a6', margin: [0, 0, 0, 12] });
+    docDefinition.content.push(pdfNaglowekMeta(currentFileName, naglowekData));
 
-    // Podmioty — nagłówki z kwalifikatorem roli
-    docDefinition.content.push(pdfTwoBox(
-      rrData.podmiot1K
-        ? pdfRenderRRPodmiotZKorekta(rrData.podmiot1K, p1Data, 'SPRZEDAWCA (ROLNIK RYCZAŁTOWY)')
-        : pdfRenderRRPodmiot(p1Data, 'SPRZEDAWCA (ROLNIK RYCZAŁTOWY)'),
-      rrData.podmiot2K
-        ? pdfRenderRRPodmiotZKorekta(rrData.podmiot2K, p2Data, 'NABYWCA (WYSTAWCA FAKTURY)')
-        : pdfRenderRRPodmiot(p2Data, 'NABYWCA (WYSTAWCA FAKTURY)')
-    ));
+    // Podmioty — nagłówki z kwalifikatorem roli; Podmiot3 w kolumnie swojej strony (jak w FA(3))
+    const lewe = [rrData.podmiot1K
+      ? pdfRenderRRPodmiotZKorekta(rrData.podmiot1K, p1Data, 'SPRZEDAWCA (ROLNIK RYCZAŁTOWY)')
+      : pdfRenderRRPodmiot(p1Data, 'SPRZEDAWCA (ROLNIK RYCZAŁTOWY)')];
+    const prawe = [rrData.podmiot2K
+      ? pdfRenderRRPodmiotZKorekta(rrData.podmiot2K, p2Data, 'NABYWCA (WYSTAWCA FAKTURY)')
+      : pdfRenderRRPodmiot(p2Data, 'NABYWCA (WYSTAWCA FAKTURY)')];
+    p3DataArray.forEach(d => {
+      const blok = pdfRenderPodmiot3(d);
+      if (blok) (podmiot3PoStronieSprzedawcy(d, true) ? lewe : prawe).push(blok);
+    });
+    docDefinition.content.push(pdfStrony(lewe, prawe));
 
-    const p3Contents = p3DataArray.map(d => pdfRenderPodmiot3(d)).filter(c => c);
-    for (let i = 0; i < p3Contents.length; i += 2) {
-      docDefinition.content.push(pdfTwoBox(p3Contents[i], p3Contents[i + 1] || []));
-    }
-
-    // Dane faktury + płatność
-    const faKvRows = [
-      [{ text: 'Numer:', color: '#555555' }, { text: rrData.nrFaktury || '—', bold: true }],
-      [{ text: 'Data wystawienia:', color: '#555555' }, { text: rrData.dataWystawienia + (rrData.miejsceWystawienia ? ', ' + rrData.miejsceWystawienia : '') }]
-    ];
-    if (rrData.dataNabycia) faKvRows.push([{ text: 'Data nabycia:', color: '#555555' }, { text: rrData.dataNabycia }]);
-    if (rrData.typKorekty) faKvRows.push([{ text: 'Typ korekty:', color: '#555555' }, { text: rrData.typKorektyDisplay }]);
-    // NrFaKorygowany to POPRAWNY numer przy korekcie błędnego numeru (błędny stoi
-    // w NrFaKorygowanej) — etykieta „Nr faktury korygowanej" sugerowała odwrotnie.
-    if (rrData.nrFaKorygowany) faKvRows.push([{ text: 'Poprawny numer faktury korygowanej:', color: '#555555' }, { text: rrData.nrFaKorygowany }]);
-    if (rrData.przyczynaKorekty) faKvRows.push([{ text: 'Przyczyna korekty:', color: '#555555' }, { text: rrData.przyczynaKorekty }]);
-
-    docDefinition.content.push(pdfTwoBox(
-      [pdfSectionHeader('DANE FAKTURY'), {
-        table: { widths: ['auto', '*'], body: faKvRows },
-        layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 4, paddingTop: () => 1, paddingBottom: () => 1 }
-      }],
-      [pdfSectionHeader('PŁATNOŚĆ')].concat(pdfRenderRRPaymentInfo(platnoscData))
-    ));
-
-    // Korygowane faktury
-    if (jestKorekta && rrData.daneKorygowane.length > 0) {
-      const korBody = rrData.daneKorygowane.map(dk => ([
-        { text: dk.nr, bold: true },
-        { text: `z dnia ${dk.data}`, color: '#555555' },
-        dk.nrKSeF
-          ? { text: dk.nrKSeF, fontSize: 7, color: '#555555' }
-          : dk.pozaKSeF
-            ? { text: '(poza KSeF)', fontSize: 7, color: '#888888', italics: true }
-            : { text: '' }
-      ]));
-      docDefinition.content.push({
-        stack: [
-          pdfSectionHeader('KORYGOWANE FAKTURY'),
-          {
-            table: { widths: ['auto', 'auto', '*'], body: korBody },
-            layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 12, paddingTop: () => 1, paddingBottom: () => 1 }
-          }
-        ],
-        margin: [0, 0, 0, PDF_ODSTEP]
-      });
-    }
+    // Dane faktury + płatność — jak w FA(3): numer i daty w nagłówku, korygowane faktury
+    // i korekta w „Dane faktury" (daneFakturyWiersze), każda kolumna tylko z treścią
+    const platnoscPdf = pdfRenderRRPaymentInfo(platnoscData);
+    const daneIPlatnosc = pdfDaneIPlatnosc(pdfDaneFaktury(rrData),
+      platnoscPdf ? [pdfSectionHeader('PŁATNOŚĆ')].concat(platnoscPdf) : null);
+    if (daneIPlatnosc) docDefinition.content.push(daneIPlatnosc);
 
     // Tabela pozycji — bez wierszy pomijamy całkowicie (jak w HTML)
     if (wierszeArray.length > 0) {

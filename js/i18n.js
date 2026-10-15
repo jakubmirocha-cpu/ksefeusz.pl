@@ -1,5 +1,5 @@
 // ============================================================================
-// i18n.js - wersja 1.9.1 (tłumaczenie szablonu wizualizacji)
+// i18n.js - wersja 1.9.2 (tłumaczenie szablonu wizualizacji)
 // ============================================================================
 // Wspólne źródło prawdy dla obu torów renderowania (renderer.js = HTML,
 // main.js = PDF) oraz dla słowników kodów w core.js.
@@ -123,7 +123,6 @@ I18N.en = {
   'VAT UE': 'EU VAT',
   'ID zagraniczny': 'Foreign ID',
   'bez identyfikatora podatkowego': 'no tax identifier',
-  '(bez identyfikatora)': '(no identifier)',
   'jednostka podrzędna': 'subordinate unit',
   'członek grupy VAT': 'VAT group member',
   'Status': 'Status',
@@ -158,11 +157,9 @@ I18N.en = {
 
   // --- dane faktury ---
   'Dane faktury': 'Invoice details',
-  'Numer': 'Number',
   'Data wystawienia': 'Date of issue',
   'Data sprzedaży': 'Date of sale',
   'Okres': 'Period',
-  'Okres sprzedaży': 'Sales period',
   'Waluta': 'Currency',
   'Korygowane faktury': 'Corrected invoices',
   'Typ korekty': 'Correction type',
@@ -172,9 +169,7 @@ I18N.en = {
   '(poza KSeF)': '(outside KSeF)',
   'Przed korektą': 'Before correction',
   'Po korekcie': 'After correction',
-  'Dane sprzedawcy przed korektą': 'Seller details before correction',
   'Dane nabywców przed korektą': 'Buyer details before correction',
-  'Nabywca przed korektą': 'Buyer before correction',
 
   // --- correctionTypeMap ---
   'Korekta w dacie faktury pierwotnej': 'Correction as of the original invoice date',
@@ -295,7 +290,6 @@ I18N.en = {
   'Kwota': 'Amount',
   'Kurs waluty': 'Exchange rate',
   'Faktury zaliczkowe': 'Advance invoices',
-  'Faktura zaliczkowa': 'Advance invoice',
   'poza KSeF': 'outside KSeF',
   '(wystawiona poza KSeF)': '(issued outside KSeF)',
 
@@ -352,21 +346,36 @@ I18N.en = {
   'Skrzynia': 'Chest',
   'Worek': 'Sack',
 
+  // --- pasek oznaczeń (adnotacje na „tak") i kwota należności (v1.9.2) ---
+  'Kwota należności ogółem': 'Total amount due',
+  'Kwota zapłaty (zaliczki) dokumentowana fakturą': 'Amount of the payment (advance) documented by the invoice',
+  'Kwota pozostała do zapłaty': 'Remaining amount to be paid',
+  'Korekta kwoty należności ogółem': 'Correction of the total amount due',
+  'Korekta kwoty zapłaty (zaliczki) dokumentowana fakturą': 'Correction of the payment (advance) amount documented by the invoice',
+  'Korekta kwoty pozostałej do zapłaty': 'Correction of the remaining amount to be paid',
+  'Zapłacono {data}': 'Paid on {data}',
+  'Zapłacono w całości': 'Paid in full',
+  'Zapłacono w części': 'Partially paid',
+  'Termin płatności {data}': 'Due date {data}',
+  'Zwolnienie od podatku': 'VAT exemption',
+  'przepis ustawy albo aktu wydanego na podstawie ustawy': 'provision of the VAT Act or of an act issued under it',
+  'przepis dyrektywy 2006/112/WE': 'provision of Directive 2006/112/EC',
+  'inna podstawa prawna': 'other legal basis',
+  'VAT: Faktura WE uproszczona na mocy art. 135-138 ustawy o ptu/artykułu 141 dyrektywy 2006/112/WE. Podatek z tytułu dokonanej dostawy zostanie rozliczony przez ostatniego w kolejności podatnika podatku od wartości dodanej': 'VAT: EC simplified invoice under Articles 135-138 of the Polish VAT Act / Article 141 of Directive 2006/112/EC. The tax on this supply will be accounted for by the last taxable person in the chain',
+  'Procedura marży dla biur podróży': 'Margin scheme – Travel agents',
+  'Procedura marży – towary używane': 'Margin scheme – Second-hand goods',
+  'Procedura marży – dzieła sztuki': 'Margin scheme – Works of art',
+  'Procedura marży – przedmioty kolekcjonerskie i antyki': 'Margin scheme – Collector’s items and antiques',
+  'Inny podmiot': 'Other entity',
+
   // --- adnotacje ---
-  'Adnotacje': 'Annotations',
   'Metoda kasowa': 'Cash accounting',
   'Samofakturowanie': 'Self-billing',
   'Odwrotne obciążenie': 'Reverse charge',
   'Mechanizm podzielonej płatności': 'Split payment',
-  'Procedura uproszczona WE': 'Simplified EC procedure',
-  'Zwolnienie': 'Exemption',
   'Tak': 'Yes',
   'brak podstawy': 'no legal basis given',
   'Procedura marży': 'Margin scheme',
-  'biura podróży': 'travel agents',
-  'towary używane': 'second-hand goods',
-  'dzieła sztuki': 'works of art',
-  'kolekcjonerskie/antyki': 'collectibles/antiques',
 
   // --- nowe środki transportu ---
   'Nowe środki transportu': 'New means of transport',
@@ -395,7 +404,6 @@ I18N.en = {
   'Zwrot akcyzy': 'Excise duty refund',
   'Kwota przed korektą': 'Amount before correction',
   'Kurs waluty przed korektą': 'Exchange rate before correction',
-  'Status sprzedawcy': 'Seller status',
   'Okres korekty': 'Correction period',
   'Informacje ogólne': 'General information',
   'Dodatkowe informacje dla wierszy': 'Additional information per line',
@@ -471,7 +479,6 @@ I18N.de = {
   'VAT UE': 'USt-IdNr.',
   'ID zagraniczny': 'Ausländische ID',
   'bez identyfikatora podatkowego': 'ohne Steueridentifikationsnummer',
-  '(bez identyfikatora)': '(ohne Identifikation)',
   'jednostka podrzędna': 'untergeordnete Einheit',
   'członek grupy VAT': 'Mitglied einer Organschaft',
   'Status': 'Status',
@@ -506,11 +513,9 @@ I18N.de = {
 
   // --- dane faktury ---
   'Dane faktury': 'Rechnungsdaten',
-  'Numer': 'Nummer',
   'Data wystawienia': 'Ausstellungsdatum',
   'Data sprzedaży': 'Lieferdatum',
   'Okres': 'Zeitraum',
-  'Okres sprzedaży': 'Leistungszeitraum',
   'Waluta': 'Währung',
   'Korygowane faktury': 'Korrigierte Rechnungen',
   'Typ korekty': 'Korrekturart',
@@ -520,9 +525,7 @@ I18N.de = {
   '(poza KSeF)': '(außerhalb KSeF)',
   'Przed korektą': 'Vor der Korrektur',
   'Po korekcie': 'Nach der Korrektur',
-  'Dane sprzedawcy przed korektą': 'Verkäuferdaten vor der Korrektur',
   'Dane nabywców przed korektą': 'Käuferdaten vor der Korrektur',
-  'Nabywca przed korektą': 'Käufer vor der Korrektur',
 
   // --- correctionTypeMap ---
   'Korekta w dacie faktury pierwotnej': 'Korrektur zum Datum der Originalrechnung',
@@ -643,7 +646,6 @@ I18N.de = {
   'Kwota': 'Betrag',
   'Kurs waluty': 'Wechselkurs',
   'Faktury zaliczkowe': 'Anzahlungsrechnungen',
-  'Faktura zaliczkowa': 'Anzahlungsrechnung',
   'poza KSeF': 'außerhalb KSeF',
   '(wystawiona poza KSeF)': '(außerhalb KSeF ausgestellt)',
 
@@ -700,21 +702,36 @@ I18N.de = {
   'Skrzynia': 'Kiste',
   'Worek': 'Sack',
 
+  // --- pasek oznaczeń (adnotacje na „tak") i kwota należności (v1.9.2) ---
+  'Kwota należności ogółem': 'Gesamtbetrag der Forderung',
+  'Kwota zapłaty (zaliczki) dokumentowana fakturą': 'Mit der Rechnung dokumentierter Zahlungsbetrag (Anzahlung)',
+  'Kwota pozostała do zapłaty': 'Verbleibender Zahlungsbetrag',
+  'Korekta kwoty należności ogółem': 'Korrektur des Gesamtbetrags der Forderung',
+  'Korekta kwoty zapłaty (zaliczki) dokumentowana fakturą': 'Korrektur des mit der Rechnung dokumentierten Zahlungsbetrags (Anzahlung)',
+  'Korekta kwoty pozostałej do zapłaty': 'Korrektur des verbleibenden Zahlungsbetrags',
+  'Zapłacono {data}': 'Bezahlt am {data}',
+  'Zapłacono w całości': 'Vollständig bezahlt',
+  'Zapłacono w części': 'Teilweise bezahlt',
+  'Termin płatności {data}': 'Fällig am {data}',
+  'Zwolnienie od podatku': 'Steuerbefreiung',
+  'przepis ustawy albo aktu wydanego na podstawie ustawy': 'Vorschrift des Umsatzsteuergesetzes oder einer darauf gestützten Verordnung',
+  'przepis dyrektywy 2006/112/WE': 'Vorschrift der Richtlinie 2006/112/EG',
+  'inna podstawa prawna': 'andere Rechtsgrundlage',
+  'VAT: Faktura WE uproszczona na mocy art. 135-138 ustawy o ptu/artykułu 141 dyrektywy 2006/112/WE. Podatek z tytułu dokonanej dostawy zostanie rozliczony przez ostatniego w kolejności podatnika podatku od wartości dodanej': 'MwSt.: Vereinfachte EG-Rechnung gemäß Art. 135-138 des polnischen Umsatzsteuergesetzes / Artikel 141 der Richtlinie 2006/112/EG. Die Steuer für diese Lieferung wird vom letzten Steuerpflichtigen in der Reihe abgeführt',
+  'Procedura marży dla biur podróży': 'Sonderregelung für Reisebüros',
+  'Procedura marży – towary używane': 'Differenzbesteuerung – Gebrauchtgegenstände',
+  'Procedura marży – dzieła sztuki': 'Differenzbesteuerung – Kunstgegenstände',
+  'Procedura marży – przedmioty kolekcjonerskie i antyki': 'Differenzbesteuerung – Sammlungsstücke und Antiquitäten',
+  'Inny podmiot': 'Sonstige Partei',
+
   // --- adnotacje ---
-  'Adnotacje': 'Vermerke',
   'Metoda kasowa': 'Ist-Besteuerung',
   'Samofakturowanie': 'Gutschriftverfahren',
   'Odwrotne obciążenie': 'Reverse-Charge',
   'Mechanizm podzielonej płatności': 'Split Payment',
-  'Procedura uproszczona WE': 'Vereinfachtes EG-Verfahren',
-  'Zwolnienie': 'Steuerbefreiung',
   'Tak': 'Ja',
   'brak podstawy': 'keine Rechtsgrundlage angegeben',
   'Procedura marży': 'Differenzbesteuerung',
-  'biura podróży': 'Reisebüros',
-  'towary używane': 'Gebrauchtwaren',
-  'dzieła sztuki': 'Kunstgegenstände',
-  'kolekcjonerskie/antyki': 'Sammlerstücke/Antiquitäten',
 
   // --- nowe środki transportu ---
   'Nowe środki transportu': 'Neue Fahrzeuge',
@@ -743,7 +760,6 @@ I18N.de = {
   'Zwrot akcyzy': 'Verbrauchsteuererstattung',
   'Kwota przed korektą': 'Betrag vor der Korrektur',
   'Kurs waluty przed korektą': 'Wechselkurs vor der Korrektur',
-  'Status sprzedawcy': 'Status des Verkäufers',
   'Okres korekty': 'Korrekturzeitraum',
   'Informacje ogólne': 'Allgemeine Angaben',
   'Dodatkowe informacje dla wierszy': 'Zusätzliche Angaben je Position',
@@ -821,7 +837,6 @@ I18N.fr = {
   'VAT UE': 'TVA intracom.',
   'ID zagraniczny': 'ID étranger',
   'bez identyfikatora podatkowego': 'sans identifiant fiscal',
-  '(bez identyfikatora)': '(sans identifiant)',
   'jednostka podrzędna': 'unité subordonnée',
   'członek grupy VAT': 'membre d’un groupe TVA',
   'Status': 'Statut',
@@ -856,11 +871,9 @@ I18N.fr = {
 
   // --- dane faktury ---
   'Dane faktury': 'Données de la facture',
-  'Numer': 'Numéro',
   'Data wystawienia': 'Date d’émission',
   'Data sprzedaży': 'Date de vente',
   'Okres': 'Période',
-  'Okres sprzedaży': 'Période de vente',
   'Waluta': 'Devise',
   'Korygowane faktury': 'Factures rectifiées',
   'Typ korekty': 'Type de rectification',
@@ -870,9 +883,7 @@ I18N.fr = {
   '(poza KSeF)': '(hors KSeF)',
   'Przed korektą': 'Avant rectification',
   'Po korekcie': 'Après rectification',
-  'Dane sprzedawcy przed korektą': 'Données du vendeur avant rectification',
   'Dane nabywców przed korektą': 'Données des acheteurs avant rectification',
-  'Nabywca przed korektą': 'Acheteur avant rectification',
 
   // --- correctionTypeMap ---
   'Korekta w dacie faktury pierwotnej': 'Rectification à la date de la facture initiale',
@@ -993,7 +1004,6 @@ I18N.fr = {
   'Kwota': 'Montant',
   'Kurs waluty': 'Taux de change',
   'Faktury zaliczkowe': 'Factures d’acompte',
-  'Faktura zaliczkowa': 'Facture d’acompte',
   'poza KSeF': 'hors KSeF',
   '(wystawiona poza KSeF)': '(émise hors KSeF)',
 
@@ -1050,21 +1060,36 @@ I18N.fr = {
   'Skrzynia': 'Caisse',
   'Worek': 'Sac',
 
+  // --- pasek oznaczeń (adnotacje na „tak") i kwota należności (v1.9.2) ---
+  'Kwota należności ogółem': 'Montant total dû',
+  'Kwota zapłaty (zaliczki) dokumentowana fakturą': 'Montant du paiement (acompte) documenté par la facture',
+  'Kwota pozostała do zapłaty': 'Montant restant à payer',
+  'Korekta kwoty należności ogółem': 'Rectification du montant total dû',
+  'Korekta kwoty zapłaty (zaliczki) dokumentowana fakturą': 'Rectification du montant du paiement (acompte) documenté par la facture',
+  'Korekta kwoty pozostałej do zapłaty': 'Rectification du montant restant à payer',
+  'Zapłacono {data}': 'Payé le {data}',
+  'Zapłacono w całości': 'Payé intégralement',
+  'Zapłacono w części': 'Payé partiellement',
+  'Termin płatności {data}': 'Échéance {data}',
+  'Zwolnienie od podatku': 'Exonération de TVA',
+  'przepis ustawy albo aktu wydanego na podstawie ustawy': 'disposition de la loi sur la TVA ou d’un acte pris en application de celle-ci',
+  'przepis dyrektywy 2006/112/WE': 'disposition de la directive 2006/112/CE',
+  'inna podstawa prawna': 'autre base juridique',
+  'VAT: Faktura WE uproszczona na mocy art. 135-138 ustawy o ptu/artykułu 141 dyrektywy 2006/112/WE. Podatek z tytułu dokonanej dostawy zostanie rozliczony przez ostatniego w kolejności podatnika podatku od wartości dodanej': 'TVA : facture CE simplifiée en vertu des articles 135-138 de la loi polonaise sur la TVA / de l’article 141 de la directive 2006/112/CE. La taxe due au titre de cette livraison sera acquittée par le dernier assujetti de la chaîne',
+  'Procedura marży dla biur podróży': 'Régime particulier – agences de voyages',
+  'Procedura marży – towary używane': 'Régime particulier – biens d’occasion',
+  'Procedura marży – dzieła sztuki': 'Régime particulier – objets d’art',
+  'Procedura marży – przedmioty kolekcjonerskie i antyki': 'Régime particulier – objets de collection et d’antiquité',
+  'Inny podmiot': 'Autre partie',
+
   // --- adnotacje ---
-  'Adnotacje': 'Mentions',
   'Metoda kasowa': 'Comptabilité de caisse',
   'Samofakturowanie': 'Autofacturation',
   'Odwrotne obciążenie': 'Autoliquidation',
   'Mechanizm podzielonej płatności': 'Paiement scindé',
-  'Procedura uproszczona WE': 'Procédure simplifiée CE',
-  'Zwolnienie': 'Exonération',
   'Tak': 'Oui',
   'brak podstawy': 'aucune base légale indiquée',
   'Procedura marży': 'Régime de la marge',
-  'biura podróży': 'agences de voyages',
-  'towary używane': 'biens d’occasion',
-  'dzieła sztuki': 'objets d’art',
-  'kolekcjonerskie/antyki': 'objets de collection/antiquités',
 
   // --- nowe środki transportu ---
   'Nowe środki transportu': 'Moyens de transport neufs',
@@ -1093,7 +1118,6 @@ I18N.fr = {
   'Zwrot akcyzy': 'Remboursement d’accise',
   'Kwota przed korektą': 'Montant avant rectification',
   'Kurs waluty przed korektą': 'Taux de change avant rectification',
-  'Status sprzedawcy': 'Statut du vendeur',
   'Okres korekty': 'Période de rectification',
   'Informacje ogólne': 'Informations générales',
   'Dodatkowe informacje dla wierszy': 'Informations complémentaires par ligne',
@@ -1169,7 +1193,6 @@ I18N.uk = {
   'VAT UE': 'ПДВ ЄС',
   'ID zagraniczny': 'Іноземний ID',
   'bez identyfikatora podatkowego': 'без податкового ідентифікатора',
-  '(bez identyfikatora)': '(без ідентифікатора)',
   'jednostka podrzędna': 'підпорядкована одиниця',
   'członek grupy VAT': 'учасник групи ПДВ',
   'Status': 'Статус',
@@ -1204,11 +1227,9 @@ I18N.uk = {
 
   // --- dane faktury ---
   'Dane faktury': 'Дані фактури',
-  'Numer': 'Номер',
   'Data wystawienia': 'Дата виставлення',
   'Data sprzedaży': 'Дата продажу',
   'Okres': 'Період',
-  'Okres sprzedaży': 'Період продажу',
   'Waluta': 'Валюта',
   'Korygowane faktury': 'Скориговані фактури',
   'Typ korekty': 'Тип коригування',
@@ -1218,9 +1239,7 @@ I18N.uk = {
   '(poza KSeF)': '(поза KSeF)',
   'Przed korektą': 'До коригування',
   'Po korekcie': 'Після коригування',
-  'Dane sprzedawcy przed korektą': 'Дані продавця до коригування',
   'Dane nabywców przed korektą': 'Дані покупців до коригування',
-  'Nabywca przed korektą': 'Покупець до коригування',
 
   // --- correctionTypeMap ---
   'Korekta w dacie faktury pierwotnej': 'Коригування на дату первинної фактури',
@@ -1341,7 +1360,6 @@ I18N.uk = {
   'Kwota': 'Сума',
   'Kurs waluty': 'Курс валюти',
   'Faktury zaliczkowe': 'Авансові фактури',
-  'Faktura zaliczkowa': 'Авансова фактура',
   'poza KSeF': 'поза KSeF',
   '(wystawiona poza KSeF)': '(виставлена поза KSeF)',
 
@@ -1398,21 +1416,36 @@ I18N.uk = {
   'Skrzynia': 'Ящик',
   'Worek': 'Мішок',
 
+  // --- pasek oznaczeń (adnotacje na „tak") i kwota należności (v1.9.2) ---
+  'Kwota należności ogółem': 'Загальна сума до сплати',
+  'Kwota zapłaty (zaliczki) dokumentowana fakturą': 'Сума оплати (авансу), підтверджена рахунком-фактурою',
+  'Kwota pozostała do zapłaty': 'Залишок до сплати',
+  'Korekta kwoty należności ogółem': 'Коригування загальної суми до сплати',
+  'Korekta kwoty zapłaty (zaliczki) dokumentowana fakturą': 'Коригування суми оплати (авансу), підтвердженої рахунком-фактурою',
+  'Korekta kwoty pozostałej do zapłaty': 'Коригування залишку до сплати',
+  'Zapłacono {data}': 'Сплачено {data}',
+  'Zapłacono w całości': 'Сплачено повністю',
+  'Zapłacono w części': 'Сплачено частково',
+  'Termin płatności {data}': 'Термін оплати {data}',
+  'Zwolnienie od podatku': 'Звільнення від ПДВ',
+  'przepis ustawy albo aktu wydanego na podstawie ustawy': 'положення закону про ПДВ або акта, виданого на його підставі',
+  'przepis dyrektywy 2006/112/WE': 'положення Директиви 2006/112/ЄС',
+  'inna podstawa prawna': 'інша правова підстава',
+  'VAT: Faktura WE uproszczona na mocy art. 135-138 ustawy o ptu/artykułu 141 dyrektywy 2006/112/WE. Podatek z tytułu dokonanej dostawy zostanie rozliczony przez ostatniego w kolejności podatnika podatku od wartości dodanej': 'ПДВ: спрощений рахунок-фактура ЄС відповідно до ст. 135-138 закону Польщі про ПДВ / статті 141 Директиви 2006/112/ЄС. Податок за цю поставку сплатить останній платник податку в ланцюгу',
+  'Procedura marży dla biur podróży': 'Спеціальний режим – туристичні агентства',
+  'Procedura marży – towary używane': 'Спеціальний режим – вживані товари',
+  'Procedura marży – dzieła sztuki': 'Спеціальний режим – твори мистецтва',
+  'Procedura marży – przedmioty kolekcjonerskie i antyki': 'Спеціальний режим – предмети колекціонування та антикваріат',
+  'Inny podmiot': 'Інший суб’єкт',
+
   // --- adnotacje ---
-  'Adnotacje': 'Примітки',
   'Metoda kasowa': 'Касовий метод',
   'Samofakturowanie': 'Самофактурування',
   'Odwrotne obciążenie': 'Зворотне нарахування',
   'Mechanizm podzielonej płatności': 'Розділений платіж',
-  'Procedura uproszczona WE': 'Спрощена процедура ЄС',
-  'Zwolnienie': 'Звільнення',
   'Tak': 'Так',
   'brak podstawy': 'підстава не вказана',
   'Procedura marży': 'Маржинальна схема',
-  'biura podróży': 'туристичні агенції',
-  'towary używane': 'вживані товари',
-  'dzieła sztuki': 'твори мистецтва',
-  'kolekcjonerskie/antyki': 'колекційні предмети/антикваріат',
 
   // --- nowe środki transportu ---
   'Nowe środki transportu': 'Нові транспортні засоби',
@@ -1441,7 +1474,6 @@ I18N.uk = {
   'Zwrot akcyzy': 'Повернення акцизу',
   'Kwota przed korektą': 'Сума до коригування',
   'Kurs waluty przed korektą': 'Курс валюти до коригування',
-  'Status sprzedawcy': 'Статус продавця',
   'Okres korekty': 'Період коригування',
   'Informacje ogólne': 'Загальна інформація',
   'Dodatkowe informacje dla wierszy': 'Додаткова інформація за рядками',

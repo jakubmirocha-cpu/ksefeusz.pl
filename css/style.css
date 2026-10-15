@@ -1,4 +1,4 @@
-﻿/* ===== KSeFeusz.pl - style.css - wersja 1.9.1 (2026-10-14) ===== */
+﻿/* ===== KSeFeusz.pl - style.css - wersja 1.9.2 (2026-10-14) ===== */
 
 .upload-area.hidden {
   display: none;
@@ -465,6 +465,10 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .upload-area p {
   font-size: 14px !important; color: var(--text-muted) !important; margin-bottom: 20px !important;
 }
+/* Skąd numer KSeF (v1.9.2) — w „Eksporcie PDF" i „Wielu fakturach" nie ma pola do wpisania */
+.upload-area p.upload-ksef-hint {
+  font-size: 12px !important; margin: -12px auto 18px !important; max-width: 460px;
+}
 .upload-pill-btn {
   background: transparent; color: var(--accent);
   border: 1.5px solid var(--accent);
@@ -502,6 +506,24 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .filebar-actions {
   margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
 }
+/* Numer KSeF wpisywany ręcznie (v1.9.2) — drugi wiersz belki, gdy nie ma go w nazwie pliku */
+.filebar-ksef {
+  flex-basis: 100%; align-items: center; gap: 8px; flex-wrap: wrap;
+  border-top: 1px dashed var(--border); padding-top: 9px; font-size: 13px;
+}
+.filebar-ksef label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
+.filebar-ksef label i { color: var(--accent); font-size: 12px; }
+.ksef-num-input {
+  font-family: 'Courier New', monospace; font-size: 13px; padding: 6px 9px;
+  border: 1px solid var(--border); border-radius: 7px; width: 340px; max-width: 100%;
+  color: var(--text); background: var(--surface);
+}
+.ksef-num-input:focus { outline: none; border-color: var(--accent); }
+.ksef-num-hint { flex-basis: 100%; font-size: 12px; color: var(--text-muted); }
+.ksef-num-msg { font-size: 12.5px; }
+.ksef-num-msg.ok { color: var(--success); }
+.ksef-num-msg.blad { color: var(--danger); }
+.ksef-num-msg.ostrzezenie { color: #b9521a; }
 
 /* Override action-btn with new design */
 .action-btn {

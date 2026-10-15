@@ -1,7 +1,7 @@
 // ============================================================================
-// utils.js - wersja 1.9.1 (pomocnicze funkcje UI i nawigacji)
+// utils.js - wersja 1.9.2 (pomocnicze funkcje UI i nawigacji)
 // ============================================================================
-const APP_VERSION = '1.9.1';
+const APP_VERSION = '1.9.2';
 const BUILD_DATE = '2026-10-14';
 
 // ============================================================================
@@ -11,6 +11,10 @@ const BUILD_DATE = '2026-10-14';
 let currentXml = null;
 let currentFileName = "";
 let currentXmlContent = null;
+// Numer KSeF wpisany ręcznie w belce wizualizatora (v1.9.2), gdy nie ma go w nazwie pliku —
+// dotyczy tylko faktury w podglądzie i żyje do wczytania kolejnego pliku. Bez localStorage
+// (polityka prywatności). Ustawia go ustawNumerKSeF (main.js), czyta numerKSeFZPliku (renderer.js).
+let numerKSeFWpisany = null;
 
 // ============================================================================
 // POMOCNICZE FUNKCJE UI
@@ -182,8 +186,27 @@ function showUploadArea() {
   clearFile();
 }
 
+// Pole „Numer KSeF" w belce wizualizatora (v1.9.2): widoczne, gdy nazwa pliku nie ma
+// poprawnego numeru albo numer już wpisano (żeby dało się go poprawić).
+function odswiezPoleNumeruKSeF(fileName) {
+  const grupa = document.getElementById('ksefNumGroup');
+  if (!grupa) return;
+  const zPliku = extractKSeFNumberFromFilename(fileName);
+  grupa.style.display = (numerKSeFWpisany || !(zPliku && isValidKSeFNumber(zPliku))) ? 'flex' : 'none';
+  const pole = document.getElementById('ksefNumInput');
+  if (pole && document.activeElement !== pole) pole.value = numerKSeFWpisany || '';
+}
+
+// Nowy plik w wizualizatorze — numer wpisany dla poprzedniego przestaje obowiązywać.
+function zapomnijNumerKSeF() {
+  numerKSeFWpisany = null;
+  const msg = document.getElementById('ksefNumMsg');
+  if (msg) { msg.textContent = ''; msg.className = 'ksef-num-msg'; }
+}
+
 function clearFile() {
   currentXml = null; currentFileName = ""; currentXmlContent = null;
+  zapomnijNumerKSeF();
   document.getElementById("pages").innerHTML = "";
   document.getElementById("currentFile").textContent = "";
   document.getElementById("fileInfo").style.display = "none";
