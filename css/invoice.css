@@ -218,41 +218,6 @@
   display: none !important;
 }
 
-.additional-info {
-  margin-top: 5px;
-  font-size: 9px;
-  border-top: 2px dashed #bdc3c7;
-  padding-top: 5px;
-}
-
-.info-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  margin-top: 5px;
-}
-
-.info-item {
-  border: 1px solid #e0e0e0;
-  padding: 2px;
-  padding-left: 5px;
-  background: #fafafa;
-  border-radius: 3px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.info-label {
-  font-weight: bold;
-  color: #2c3e50;
-  font-size: 10px;
-  text-transform: uppercase;
-  min-width: auto;
-  white-space: nowrap;
-}
-
 /* Style dla załączników */
 .zalacznik-tabela {
   width: 100%;
@@ -283,36 +248,6 @@
   margin: 5px 0;
   font-size: 11px;
   line-height: 1.4;
-}
-
-.footer-section-invoice {
-  margin-top: 5px;
-  font-size: 11px;
-  border-top: 2px solid #bdc3c7;
-  padding-top: 5px;
-  background: #f8f9f9;
-  border-radius: 0 0 4px 4px;
-}
-
-.footer-content-invoice {
-  padding: 5px 5px;
-  line-height: 1.45;
-}
-
-.footer-line {
-  padding: 0px 0;
-  border-bottom: 1px dotted #ccc;
-}
-
-.footer-line:last-child {
-  border-bottom: none;
-}
-
-.footer-label {
-  font-weight: bold;
-  color: #34495e;
-  display: inline-block;
-  min-width: 110px;
 }
 
 .znacznik {
@@ -731,6 +666,29 @@
   white-space: nowrap;
 }
 
+/* Pary etykieta–wartość (v1.9.3) — dolne sekcje, dane faktury, płatność; jak pdfKvTable w PDF:
+   szara etykieta, czarna wartość, wartości wyrównane w kolumnie. Wartości z XML ze znakami
+   końca linii wystawcy (pre-line), jak w generatorze rządowym i w PDF. */
+.kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 1px;
+  font-size: 10px;
+}
+
+.kv-e { color: #666; white-space: nowrap; }
+.kv-w { color: #000; white-space: pre-line; overflow-wrap: anywhere; }
+.kv-dopisek { font-size: 9px; color: #666; }
+
+/* Tekst z XML ze znakami końca linii (stopka, opis pozycji, akapity załącznika) */
+.tekst-xml { white-space: pre-line; }
+
+/* Dolne sekcje (v1.9.3) — nagłówek jak w górnej części, bez ramek wokół faktów */
+.sekcja { margin-top: 10px; font-size: 10px; }
+.sekcja h3 { font-size: 11px; font-weight: 600; color: #2c3e50; margin: 6px 0 2px; }
+.sekcja p { margin: 2px 0; }
+
 .no-break {
   page-break-inside: avoid !important;
   break-inside: avoid !important;
@@ -861,8 +819,6 @@
   /* ZACHOWAJ CZARNY KOLOR TEKSTU */
   td,
   th,
-  .info-item,
-  .footer-content-invoice,
   .qr-info,
   .qr-link a,
   .invoice-container h1,
@@ -915,10 +871,8 @@
   }
 
   .vat-summary,
-  .info-grid,
   .qr-section,
-  .qr-container,
-  .footer-section-invoice {
+  .qr-container {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
@@ -946,42 +900,8 @@
     width: 100% !important;
   }
 
-  .info-grid {
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 5px !important;
-    margin-top: 5px !important;
-  }
-
-  .info-item {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    align-items: baseline !important;
-    gap: 4px !important;
-    border: 1px solid #e0e0e0 !important;
-    padding: 2px 2px 2px 5px !important;
-    background: #fafafa !important;
-    border-radius: 3px !important;
-    page-break-inside: avoid !important;
-  }
-
-  .info-label {
-    font-weight: bold !important;
-    color: #2c3e50 !important;
-    font-size: 10px !important;
-    text-transform: uppercase !important;
-    white-space: nowrap !important;
-  }
-
-  .info-item small {
-    display: block !important;
-    color: #666 !important;
-    font-size: 10px !important;
-    margin-top: 3px !important;
-  }
-
-  .additional-info h2,
-  .additional-info h3 {
+  .sekcja h2,
+  .sekcja h3 {
     page-break-after: avoid !important;
     break-after: avoid !important;
   }
@@ -995,9 +915,6 @@
     break-inside: avoid !important;
   }
 
-  .info-grid {
-    page-break-inside: avoid !important;
-  }
 }
 
 /* ============================================================

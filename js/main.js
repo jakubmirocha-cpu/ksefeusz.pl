@@ -222,121 +222,39 @@ function pdfPodsumowanie(faData, platnosc, rozliczenie) {
   };
 }
 
-// null = kolumny „Płatność" nie ma (v1.9.2; do v1.9.1 nagłówek i „—"), jak w HTML.
+// null = kolumny „Płatność" nie ma (v1.9.2). Od v1.9.3 pary wspólne z HTML (platnoscPary).
 function pdfRenderPaymentInfo(p) {
-  if (!p) return null;
-
-  const lbl = txt => ({ text: txt, color: '#555555' });
-  const rows = [];
-
-  if (p.formaPlatnosci) rows.push([lbl(t('Forma') + ':'), { text: t(paymentMap[p.formaPlatnosci]) || p.formaPlatnosci }]);
-  if (p.platnoscInna && p.opisPlatnosci) rows.push([lbl(t('Inna forma') + ':'), { text: p.opisPlatnosci }]);
-
-  // Terminy — każdy TerminPlatnosci w osobnym wierszu (tekst wspólny z HTML)
-  for (const termin of p.terminy) {
-    const tekst = terminPlatnosciText(termin);
-    if (tekst) rows.push([lbl(t('Termin') + ':'), { text: tekst }]);
-  }
-
-  // Rachunek zwykły i rachunek faktora — ten sam komplet dopisków pod numerem
-  const rachunek = (rach, etykieta) => {
-    if (!rach.nrRB) return;
-    const sub = [];
-    if (rach.swift) sub.push(`SWIFT: ${rach.swift}`);
-    if (rach.typWlasny) sub.push(t(bankAccountTypeMap[rach.typWlasny]) || t('rachunek własny'));
-    if (rach.nazwaBanku) sub.push(rach.nazwaBanku);
-    if (rach.opis) sub.push(rach.opis);
-    const val = sub.length ? { stack: [{ text: formatujRachunek(rach.nrRB) }, { text: sub.join(' • '), fontSize: 7, color: '#555555' }] } : { text: formatujRachunek(rach.nrRB) };
-    rows.push([lbl(etykieta + ':'), val]);
-  };
-  for (const rach of p.rachunki) rachunek(rach, t('Rachunek'));
-  for (const rach of p.rachunkiFaktora) rachunek(rach, t('Rachunek faktora'));
-
-  if (p.zaplacono) rows.push([lbl(t('Zapłacono') + ':'), { text: p.dataZaplaty }]);
-
-  // Zapłaty częściowe — znacznik (zapłacono w części / w całości) i lista zapłat
-  if (p.znacznikZaplatyCzesciowej || p.zaplatyCzesciowe.length > 0) {
-    const stack = [];
-    const znacznik = znacznikZaplatyText(p);
-    if (znacznik) stack.push({ text: znacznik });
-    if (p.zaplatyCzesciowe.length > 0) {
-      stack.push({ text: p.zaplatyCzesciowe.map(z => zaplataCzesciowaText(z, true)).join('\n'), fontSize: 7 });
-    }
-    rows.push([lbl(t('Zapłaty częściowe') + ':'), { stack: stack }]);
-  }
-
-  if (p.skonto) {
-    const skontoVal = [p.skonto.warunki, p.skonto.wysokosc ? `(${p.skonto.wysokosc})` : ''].filter(Boolean).join(' ');
-    rows.push([lbl(t('Skonto') + ':'), { text: skontoVal }]);
-  }
-
+  const pary = platnoscPary(p, true);
   // Klikalny tylko zwykły adres http(s) — jak w HTML
-  if (p.linkDoPlatnosci) {
-    const linkCell = { text: p.linkDoPlatnosci, fontSize: 7 };
-    if (isHttpUrl(p.linkDoPlatnosci)) Object.assign(linkCell, { link: p.linkDoPlatnosci, color: '#3498db', decoration: 'underline' });
-    rows.push([lbl(t('Link') + ':'), linkCell]);
+  if (p && p.linkDoPlatnosci) {
+    const link = { text: p.linkDoPlatnosci, fontSize: 7 };
+    if (isHttpUrl(p.linkDoPlatnosci)) Object.assign(link, { link: p.linkDoPlatnosci, color: '#3498db', decoration: 'underline' });
+    pary.push([t('Link do płatności'), { pdf: link }]);
   }
-  if (p.ipksef) rows.push([lbl('IPKSeF:'), { text: p.ipksef, fontSize: 7 }]);
-
-  if (rows.length === 0) return null;
-
-  return {
-    table: { widths: ['auto', '*'], body: rows },
-    layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 4, paddingTop: () => 1, paddingBottom: () => 1 }
-  };
+  return pdfKv(pary);
 }
 
-function pdfRenderRozliczenie(r) {
-  if (!r) return null;
-
-  let content = [pdfSectionHeader(tUpper('Rozliczenie'))];
-
-  for (let obc of r.obciazenia) {
-    if (obc.kwota && obc.powod) {
-      content.push({ text: `${t('Obciążenie')}: ${formatPrice(obc.kwota, true)} - ${obc.powod}`, margin: [0, 0, 0, 1] });
-    }
-  }
-  if (r.sumaObciazen) content.push({ text: `${t('Suma obciążeń')}: ${formatPrice(r.sumaObciazen, true)}`, margin: [0, 0, 0, 1] });
-
-  for (let odl of r.odliczenia) {
-    if (odl.kwota && odl.powod) {
-      content.push({ text: `${t('Odliczenie')}: ${formatPrice(odl.kwota, true)} - ${odl.powod}`, margin: [0, 0, 0, 1] });
-    }
-  }
-  if (r.sumaOdliczen) content.push({ text: `${t('Suma odliczeń')}: ${formatPrice(r.sumaOdliczen, true)}`, margin: [0, 0, 0, 1] });
-
-  if (r.doZaplaty) content.push({ text: `${t('Do zapłaty')}: ${formatPrice(r.doZaplaty, true)}`, margin: [0, 0, 0, 1], bold: true });
-  if (r.doRozliczenia) content.push({ text: `${t('Do rozliczenia')}: ${formatPrice(r.doRozliczenia, true)}`, margin: [0, 0, 0, 1], bold: true });
-
-  return { stack: content, margin: [0, 0, 0, 1] };
+// Sumy i „Do zapłaty" tylko, gdy nie ma ich w bloku kwoty (rozliczeniePary, decyzja D1).
+function pdfRenderRozliczenie(r, zSumami = true) {
+  const kv = pdfKv(rozliczeniePary(r, zSumami, true));
+  return kv ? { stack: [pdfSectionHeader(tUpper('Rozliczenie')), kv], margin: [0, 0, 0, 1] } : null;
 }
 
 function pdfRenderZaliczkaCzesciowa(zaliczkiData) {
-  if (!zaliczkiData || !zaliczkiData.zaplaty || zaliczkiData.zaplaty.length === 0) return null;
-
-  let content = [pdfSectionHeader(tUpper('Zaliczki częściowe'))];
-
-  for (let z of zaliczkiData.zaplaty) {
-    let item = [];
-    if (z.dataOtrzymania) item.push(`${t('Data')}: ${z.dataOtrzymania}`);
-    if (z.kwota) item.push(`${t('Kwota')}: ${formatPrice(z.kwota, true)}`);
-    if (z.kursWaluty) item.push(`${t('Kurs')}: ${formatLiczbaXml(z.kursWaluty)}`);
-
-    if (item.length > 0) {
-      content.push({ text: '• ' + item.join(' • '), margin: [0, 0, 0, 1], fontSize: 8 });
-    }
-  }
-
-  return { stack: content, margin: [0, 0, 0, 4] };
+  const kv = pdfKv(zaliczkiCzesciowePary(zaliczkiData, true));
+  return kv ? { stack: [pdfSectionHeader(tUpper('Zaliczki częściowe')), kv], margin: [0, 0, 0, 4] } : null;
 }
 
+// Pary etykieta–wartość: szara etykieta (bez łamania), wartość w drugiej kolumnie — wyrównane
+// jak tabulator. Od v1.9.3 jeden styl we wszystkich sekcjach (decyzja Jakuba D2; do v1.9.2
+// etykiety tu były pogrubione, a w „Dane faktury" / „Płatność" — szare).
 function pdfKvTable(rows) {
   return {
     table: {
       widths: ['auto', '*'],
       body: rows.map(([label, value]) => [
-        { text: label, bold: true },
-        { text: value }
+        { text: label, color: '#555555', noWrap: true },
+        typeof value === 'string' ? { text: value } : value
       ])
     },
     layout: {
@@ -350,144 +268,58 @@ function pdfKvTable(rows) {
   };
 }
 
-function pdfRenderWarunkiTransakcji(w) {
-  if (!w) return null;
-
-  let content = [pdfSectionHeader(tUpper('Warunki transakcji'))];
-  let hasContent = false;
-  const rows = [];
-
-  if (w.umowy.length > 0) {
-    let umowyList = w.umowy.map(u => (u.nr && u.data) ? `${u.nr} ${t('z dnia')} ${u.data}` : (u.nr || u.data)).filter(Boolean);
-    if (umowyList.length > 0) rows.push([t('Umowy') + ':', umowyList.join('; ')]);
+// Wartość pary z renderer.js (kvWartoscHTML): tekst, lista linii, { tekst, dopisek, mocno }
+// albo { pdf } — gotowy węzeł pdfmake (np. link do płatności).
+function pdfKvWartosc(v) {
+  if (Array.isArray(v)) return { text: v.join('\n') };
+  if (v && typeof v === 'object') {
+    if (v.pdf) return v.pdf;
+    const dopisek = [].concat(v.dopisek || []).filter(Boolean);
+    const tekst = { text: v.tekst || '', bold: !!v.mocno };
+    return dopisek.length ? { stack: [tekst, { text: dopisek.join('\n'), fontSize: 7, color: '#555555' }] } : tekst;
   }
-
-  if (w.zamowienia.length > 0) {
-    let zamowieniaList = w.zamowienia.map(z => (z.nr && z.data) ? `${z.nr} ${t('z dnia')} ${z.data}` : (z.nr || z.data)).filter(Boolean);
-    if (zamowieniaList.length > 0) rows.push([t('Zamówienia') + ':', zamowieniaList.join('; ')]);
-  }
-
-  if (w.partie.length > 0) rows.push([t('Partie towaru') + ':', w.partie.join(', ')]);
-  if (w.warunkiDostawy) rows.push([t('Incoterms') + ':', w.warunkiDostawy]);
-  if (w.kursUmowny && w.walutaUmowna) rows.push([t('Kurs umowny') + ':', `1 ${w.walutaUmowna} = ${formatLiczbaXml(w.kursUmowny)} PLN`]);
-  if (w.podmiotPosredniczacy) rows.push([t('Transakcja łańcuchowa') + ':', t('Tak (podmiot pośredniczący)')]);
-
-  if (rows.length > 0) { content.push(pdfKvTable(rows)); hasContent = true; }
-
-  if (w.transporty && w.transporty.length > 0) {
-    for (let tr of w.transporty) {
-      const transportDef = pdfRenderTransport(tr);
-      if (transportDef) { content.push(transportDef); hasContent = true; }
-    }
-  }
-
-  if (!hasContent) return null;
-  return { stack: content, margin: [0, 0, 0, 4] };
+  return { text: v == null ? '' : String(v) };
 }
 
-function pdfRenderTransport(tr) {
-  let content = [];
+// Pary wspólne z HTML (…Pary w renderer.js); null, gdy pusto.
+function pdfKv(pary) {
+  if (!pary || pary.length === 0) return null;
+  return pdfKvTable(pary.map(([e, v]) => [e + ':', pdfKvWartosc(v)]));
+}
 
-  if (tr.rodzaj) {
-    content.push({ text: `${t('Transport')} - ${t(transportTypeMap[tr.rodzaj]) || tr.rodzaj}`, margin: [0, 0, 0, 1] });
-  } else if (tr.transportInny && tr.opisInnegoTransportu) {
-    content.push({ text: `${t('Transport')} - ${tr.opisInnegoTransportu} ${t('(inny)')}`, margin: [0, 0, 0, 1] });
-  }
+// Podtytuł w sekcji (transport, pojazd, informacje ogólne) — odpowiednik <h3> w HTML.
+function pdfPodtytul(tekst) {
+  return { text: tekst, bold: true, fontSize: 8.5, color: '#2c3e50', margin: [0, 4, 0, 2] };
+}
 
-  if (tr.przewoznik) {
-    // Ten sam komplet danych co w HTML: identyfikator krajowy, unijny albo zagraniczny
-    // (albo informacja, że go nie ma) i adres z GLN
-    if (tr.przewoznik.nazwa) content.push({ text: `${t('Przewoźnik')}: ${tr.przewoznik.nazwa}`, margin: [5, 0, 0, 2], fontSize: 8 });
-    if (tr.przewoznik.nip) content.push({ text: `NIP: ${tr.przewoznik.nip}`, margin: [5, 0, 0, 2], fontSize: 8 });
-    if (tr.przewoznik.kodUE && tr.przewoznik.nrVatUE) content.push({ text: `${t('VAT UE')}: ${tr.przewoznik.kodUE} ${tr.przewoznik.nrVatUE}`, margin: [5, 0, 0, 2], fontSize: 8 });
-    if (tr.przewoznik.kodKrajuId && tr.przewoznik.nrID) content.push({ text: `${t('ID zagraniczny')}: ${tr.przewoznik.kodKrajuId} ${tr.przewoznik.nrID}`, margin: [5, 0, 0, 2], fontSize: 8 });
-    if (tr.przewoznik.brakID) content.push({ text: t('bez identyfikatora podatkowego'), italics: true, margin: [5, 0, 0, 2], fontSize: 8 });
-    if (tr.przewoznik.adres) {
-      let adresTekst = adresZGln(tr.przewoznik.adres);
-      content.push({ text: adresTekst.trim(), margin: [0, 0, 0, 1], fontSize: 8 });
-    }
-  }
-
-  if (tr.nrZlecenia) content.push({ text: `${t('Zlecenie transportu')}: ${tr.nrZlecenia}`, margin: [0, 0, 0, 1] });
-
-  if (tr.ladunek) {
-    let ladunekText = `${t('Ładunek')}: ${t(cargoMap[tr.ladunek]) || tr.ladunek}`;
-    if (tr.jednostkaOpakowania) ladunekText += ` (${tr.jednostkaOpakowania})`;
-    content.push({ text: ladunekText, margin: [0, 0, 0, 1] });
-  } else if (tr.ladunekInny && tr.opisInnegoLadunku) {
-    let ladunekText = `${t('Ładunek')}: ${tr.opisInnegoLadunku} ${t('(inny)')}`;
-    if (tr.jednostkaOpakowania) ladunekText += ` (${tr.jednostkaOpakowania})`;
-    content.push({ text: ladunekText, margin: [0, 0, 0, 1] });
-  }
-
-  if (tr.dataRozp || tr.dataZak) {
-    let daty = [];
-    if (tr.dataRozp) daty.push(`${t('od:')} ${formatDataCzas(tr.dataRozp)}`);
-    if (tr.dataZak) daty.push(`${t('do:')} ${formatDataCzas(tr.dataZak)}`);
-    content.push({ text: `${t('Termin transportu')}: ${daty.join(' ')}`, margin: [0, 0, 0, 1] });
-  }
-
-  if (tr.wysylkaZ) {
-    let miejsce = adresZGln(tr.wysylkaZ);
-    content.push({ text: `${t('Wysyłka z')}: ${miejsce.trim()}`, margin: [0, 0, 0, 1] });
-  }
-
-  if (tr.wysylkaDo) {
-    let miejsce = adresZGln(tr.wysylkaDo);
-    content.push({ text: `${t('Wysyłka do')}: ${miejsce.trim()}`, margin: [0, 0, 0, 1] });
-  }
-
-  if (tr.wysylkaPrzez && tr.wysylkaPrzez.length > 0) {
-    const przezList = tr.wysylkaPrzez.map((p, idx) => {
-      let miejsce = adresZGln(p);
-      return `${idx + 1}. ${miejsce}`;
-    }).join('; ');
-    content.push({ text: `${t('Wysyłka przez')}: ${przezList}`, margin: [0, 0, 0, 1] });
-  }
-
-  return { stack: content, margin: [5, 0, 0, 3] };
+function pdfRenderWarunkiTransakcji(w) {
+  if (!w) return null;
+  const content = [pdfSectionHeader(tUpper('Warunki transakcji'))];
+  const kv = pdfKv(warunkiTransakcjiPary(w));
+  if (kv) content.push(kv);
+  // Transport — pary wspólne z HTML (transportBlok), każde pole w osobnej linii (v1.9.3)
+  const transporty = w.transporty || [];
+  transporty.forEach((tr, i) => {
+    const b = transportBlok(tr, i + 1, transporty.length, true);
+    content.push(pdfPodtytul(b.tytul));
+    const kvT = pdfKv(b.pary);
+    if (kvT) content.push(kvT);
+  });
+  return content.length > 1 ? { stack: content, margin: [0, 0, 0, 4] } : null;
 }
 
 function pdfRenderNoweSrodki(a) {
   if (!a?.noweSrodkiTransportu) return null;
-
   const nst = a.noweSrodkiTransportu;
   // P_22N („brak wewnątrzwspólnotowej dostawy nowych środków transportu") — nie pokazujemy
   if (nst.p22n) return null;
-
-  let content = [pdfSectionHeader(tUpper('Nowe środki transportu'))];
-
-  if (nst.p42_5) content.push({ text: `${t('Art. 42 ust. 5')}: ${t('Tak')}`, margin: [0, 0, 0, 1] });
-
-  for (let pojazd of nst.pojazdy) {
-    content.push({ text: t('Nowy środek transportu'), bold: true, margin: [0, 3, 0, 2] });
-    if (pojazd.dataDopuszczenia) content.push({ text: `${t('Data dopuszczenia')}: ${pojazd.dataDopuszczenia}`, margin: [5, 0, 0, 1] });
-    if (pojazd.nrWiersza) content.push({ text: `${t('Nr wiersza')}: ${pojazd.nrWiersza}`, margin: [5, 0, 0, 1] });
-
-    let dane = [];
-    if (pojazd.marka) dane.push(pojazd.marka);
-    if (pojazd.model) dane.push(pojazd.model);
-    if (pojazd.kolor) dane.push(`(${pojazd.kolor})`);
-    if (pojazd.nrRej) dane.push(`[${pojazd.nrRej}]`);
-    if (pojazd.rokProd) dane.push(`${t('rocznik')} ${pojazd.rokProd}`);
-    if (dane.length > 0) content.push({ text: `${t('Dane')}: ${dane.join(' ')}`, margin: [5, 0, 0, 1] });
-
-    if (pojazd.przebieg) content.push({ text: `${t('Przebieg')}: ${pojazd.przebieg} km`, margin: [5, 0, 0, 1] });
-    if (pojazd.vin || pojazd.nadwozie || pojazd.podwozie || pojazd.rama) {
-      let numery = [];
-      if (pojazd.vin) numery.push(`VIN: ${pojazd.vin}`);
-      if (pojazd.nadwozie) numery.push(`${t('nadwozie')}: ${pojazd.nadwozie}`);
-      if (pojazd.podwozie) numery.push(`${t('podwozie')}: ${pojazd.podwozie}`);
-      if (pojazd.rama) numery.push(`${t('rama')}: ${pojazd.rama}`);
-      content.push({ text: `${t('Numery')}: ${numery.join(' ')}`, margin: [5, 0, 0, 1] });
-    }
-    if (pojazd.typ) content.push({ text: `${t('Typ')}: ${pojazd.typ}`, margin: [5, 0, 0, 1] });
-    if (pojazd.godzinyLodz) content.push({ text: `${t('Godziny robocze (jednostka pływająca)')}: ${pojazd.godzinyLodz}`, margin: [5, 0, 0, 1] });
-    if (pojazd.kadlub) content.push({ text: `${t('Nr kadłuba')}: ${pojazd.kadlub}`, margin: [5, 0, 0, 1] });
-    if (pojazd.godzinySamolot) content.push({ text: `${t('Godziny robocze (statek powietrzny)')}: ${pojazd.godzinySamolot}`, margin: [5, 0, 0, 1] });
-    if (pojazd.fabryczny) content.push({ text: `${t('Nr fabryczny')}: ${pojazd.fabryczny}`, margin: [5, 0, 0, 1] });
-  }
-
+  const content = [pdfSectionHeader(tUpper('Nowe środki transportu'))];
+  if (nst.p42_5) content.push(pdfKv([[t('Art. 42 ust. 5'), t('Tak')]]));
+  nst.pojazdy.forEach((pojazd, i) => {
+    content.push(pdfPodtytul(t('Nowy środek transportu') + (nst.pojazdy.length > 1 ? ' ' + (i + 1) : '')));
+    const kv = pdfKv(pojazdPary(pojazd));
+    if (kv) content.push(kv);
+  });
   return { stack: content, margin: [0, 0, 0, 4] };
 }
 
@@ -509,19 +341,11 @@ function pdfNaglowekMeta(fileName, naglowekData) {
   return { text: ksef.concat(meta), margin: [0, 0, 0, 12] };
 }
 
-// Pary etykieta–wartość z szarą etykietą (dane faktury, płatność).
-function pdfKvLekka(rows) {
-  return {
-    table: { widths: ['auto', '*'], body: rows.map(([e, v]) => [{ text: e, color: '#555555', noWrap: true }, typeof v === 'string' ? { text: v } : v]) },
-    layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 4, paddingTop: () => 1, paddingBottom: () => 1 }
-  };
-}
-
 // „Dane faktury" — lista wspólna z HTML (daneFakturyWiersze); null = kolumny nie ma.
 function pdfDaneFaktury(d) {
   const w = daneFakturyWiersze(d);
   if (w.length === 0) return null;
-  return [pdfSectionHeader(tUpper('Dane faktury')), pdfKvLekka(w.map(([e, linie]) => [e + ':', linie.join('\n')]))];
+  return [pdfSectionHeader(tUpper('Dane faktury')), pdfKv(w)];
 }
 
 // Dane faktury i płatność obok siebie; gdy jest tylko jedna, stoi po lewej (jak w HTML).
@@ -534,20 +358,8 @@ function pdfDaneIPlatnosc(dane, platnosc) {
 // null = sekcji nie ma.
 function pdfRenderDodatkoweInformacje(faData) {
   let content = [pdfSectionHeader(tUpper('Dodatkowe informacje'))];
-  let infoItems = [];
-
-  if (faData.wz && faData.wz.length > 0) infoItems.push({ text: `WZ: ${faData.wz.join(', ')}`, fontSize: 7 });
-  if (faData.fp) infoItems.push({ text: `${t('Faktura do paragonu')}: ${t('Tak')}`, fontSize: 7 });
-  if (faData.tp) infoItems.push({ text: `${t('Powiązania')}: ${t('Tak')}`, fontSize: 7 });
-  if (faData.zwrotAkcyzy) infoItems.push({ text: `${t('Zwrot akcyzy')}: ${t('Tak')}`, fontSize: 7 });
-  if (faData.kursWalutyZ) infoItems.push({ text: `${t('Kurs waluty')}: ${formatLiczbaXml(faData.kursWalutyZ)}`, fontSize: 7 });
-  if (faData.p15zk) infoItems.push({ text: `${t('Kwota przed korektą')}: ${formatPrice(faData.p15zk, true)}`, fontSize: 7 });
-  if (faData.kursWalutyZK) infoItems.push({ text: `${t('Kurs waluty przed korektą')}: ${formatLiczbaXml(faData.kursWalutyZK)}`, fontSize: 7 });
-  if (faData.okresFaKorygowanej) infoItems.push({ text: `${t('Okres korekty')}: ${faData.okresFaKorygowanej}`, fontSize: 7 });
-
-  if (infoItems.length > 0) {
-    content.push(pdfCreateGrid(infoItems, 3));
-  }
+  const kv = pdfKv(dodatkoweInformacjePary(faData, true));   // pary wspólne z HTML (v1.9.3)
+  if (kv) content.push(kv);
 
   // === NOWA WERSJA: Dodatkowe opisy (klucz-wartość) dla PDF ===
   if (faData.dodatkoweOpisy && faData.dodatkoweOpisy.length > 0) {
@@ -555,8 +367,8 @@ function pdfRenderDodatkoweInformacje(faData) {
     // Opisy bez wiersza - grid jak dotychczas
     const opisyBezWiersza = faData.dodatkoweOpisy.filter(o => !o.nrWiersza);
     if (opisyBezWiersza.length > 0) {
-      content.push({ text: t('Informacje ogólne'), margin: [0, 5, 0, 2], fontSize: 9, bold: true });
-      content.push(pdfKvTable(opisyBezWiersza.map(o => [`${o.klucz}:`, o.wartosc])));
+      content.push(pdfPodtytul(t('Informacje ogólne')));
+      content.push(pdfKv(opisyBezWiersza.map(o => [o.klucz, o.wartosc])));
     }
 
     // Opisy związane z wierszami - ZBIORCZA TABELA
@@ -574,7 +386,7 @@ function pdfRenderDodatkoweInformacje(faData) {
     });
 
 	if (opisyWedlugWiersza.size > 0) {
-	  content.push({ text: t('Dodatkowe informacje dla wierszy'), margin: [0, 5, 0, 2], fontSize: 9, bold: true });
+	  content.push(pdfPodtytul(t('Dodatkowe informacje dla wierszy')));   // jak <h3> w HTML
 
 	  const sortedWiersze = Array.from(opisyWedlugWiersza.keys()).sort((a, b) => parseInt(a) - parseInt(b));
 	  const sortedKlucze = Array.from(wszystkieKlucze).sort();
@@ -654,23 +466,22 @@ function pdfRenderZalacznik(zalacznikData) {
   let content = [pdfSectionHeader(tUpper('Załączniki'))];
 
   for (let blok of zalacznikData.bloki) {
-    if (blok.naglowek) content.push({ text: blok.naglowek, bold: true, margin: [0, 3, 0, 2] });
+    // Układ jak w HTML: nagłówek bloku jako podtytuł (<h3>), bez wcięć (v1.9.3)
+    if (blok.naglowek) content.push(pdfPodtytul(blok.naglowek));
 
-    for (let meta of blok.metaDane) {
-      content.push({ text: `${meta.klucz}: ${meta.wartosc}`, margin: [5, 0, 0, 1], fontSize: 8 });
-    }
+    const kvMeta = pdfKv(blok.metaDane.map(m => [m.klucz, m.wartosc]));   // jak w HTML (v1.9.3)
+    if (kvMeta) content.push(kvMeta);
 
     for (let akapit of blok.akapity) {
-      content.push({ text: akapit, margin: [5, 0, 0, 2], fontSize: 8 });
+      content.push({ text: akapit, margin: [0, 0, 0, 2] });
     }
 
     for (let tabela of blok.tabele) {
-      if (tabela.opis) content.push({ text: tabela.opis, margin: [5, 3, 0, 2], fontSize: 9 });
+      if (tabela.opis) content.push({ text: tabela.opis, bold: true, margin: [0, 3, 0, 2] });
 
       // Metadane tabeli (TMetaDane) — jak w HTML
-      for (let meta of tabela.metaDane) {
-        content.push({ text: `${meta.klucz}: ${meta.wartosc}`, margin: [10, 0, 0, 1], fontSize: 8 });
-      }
+      const kvTab = pdfKv(tabela.metaDane.map(m => [m.klucz, m.wartosc]));
+      if (kvTab) content.push(kvTab);
 
       if (tabela.kolumny.length > 0 && tabela.wiersze.length > 0) {
         const tableBody = [];
@@ -696,8 +507,7 @@ function pdfRenderZalacznik(zalacznikData) {
 
         content.push({
           table: { widths: Array(tabela.kolumny.length).fill('auto'), body: tableBody },
-          margin: [10, 0, 0, 5],
-          fontSize: 8
+          margin: [0, 2, 0, 5]
         });
       }
     }
@@ -706,35 +516,20 @@ function pdfRenderZalacznik(zalacznikData) {
   return { stack: content, margin: [0, 0, 0, 4] };
 }
 
-// Tekst z XML w jednej linii, tak jak pokazuje go HTML (white-space: normal): znaki
-// końca linii, tabulatory i ciągi spacji → jedna spacja. pdfmake łamie linię na każdym
-// "\n" (także z encji &#10; i z wcięć ładnie sformatowanego pliku) oraz na U+0085,
-// U+2028, U+2029, więc stopka w PDF łamała się tam, gdzie w podglądzie stał jeden
-// akapit (zgłoszenie Jakuba z testów 1.9.1). Spacja nierozdzielająca (U+00A0) zostaje.
-function jednaLinia(v) {
-  return v ? String(v).replace(/[ \t\n\r\f\v\u0085\u2028\u2029]+/g, ' ').trim() : v;
-}
-
+// Stopka: teksty wystawcy ze znakami końca linii z XML — jak generator rządowy (v1.9.3;
+// w v1.9.1 zwijaliśmy je do jednej linii, decyzja Jakuba: pokazujemy oryginał), potem dane
+// rejestrowe parami (rejestryPary — wspólne z HTML).
 function pdfRenderFooter(stopkaData) {
   if (!stopkaData) return null;
 
   let content = [pdfSectionHeader(tUpper('Stopka faktury'))];
 
-  if (stopkaData.informacje && stopkaData.informacje.length > 0) {
-    for (let info of stopkaData.informacje) {
-      if (info.stopkaFaktury) content.push({ text: jednaLinia(info.stopkaFaktury), margin: [0, 0, 0, 2] });
-    }
+  for (const info of (stopkaData.informacje || [])) {
+    if (info.stopkaFaktury) content.push({ text: info.stopkaFaktury, margin: [0, 0, 0, 2] });
   }
-
-  if (stopkaData.rejestry && stopkaData.rejestry.length > 0) {
-    for (let rej of stopkaData.rejestry) {
-      const rows = [];
-      if (rej.pelnaNazwa) rows.push([t('Pełna nazwa') + ':', jednaLinia(rej.pelnaNazwa)]);
-      if (rej.krs) rows.push(['KRS:', rej.krs]);
-      if (rej.regon) rows.push(['REGON:', rej.regon]);
-      if (rej.bdo) rows.push(['BDO:', rej.bdo]);
-      if (rows.length > 0) content.push(pdfKvTable(rows));
-    }
+  for (const rej of (stopkaData.rejestry || [])) {
+    const kv = pdfKv(rejestryPary(rej));
+    if (kv) content.push(kv);
   }
 
   return { stack: content, margin: [0, 0, 0, 4] };
@@ -1059,7 +854,7 @@ function pdfRenderZamowienie(zamowienieData) {
   let content = [pdfSectionHeader(tUpper('Zamówienie/Umowa'))];
 
   if (zamowienieData.wartoscZamowienia) {
-    content.push({ text: `${t('Wartość zamówienia')}: ${formatPrice(zamowienieData.wartoscZamowienia, true)}`, margin: [0, 0, 0, 4] });
+    content.push(pdfKv([[t('Wartość zamówienia'), formatPrice(zamowienieData.wartoscZamowienia, true)]]));
   }
 
   // Kolumna "VAT" tylko z P_11VatZ, lista dodatków wspólna z HTML (renderer.js)
@@ -1345,7 +1140,8 @@ function generatePdfWithPdfMake(action = 'download') {
     if (headerCheck) docDefinition.content.push(headerCheck);
 
     // Rozliczenie
-    if (rozliczenieData) docDefinition.content.push(pdfBox(pdfRenderRozliczenie(rozliczenieData)));
+    const rozliczenie = pdfRenderRozliczenie(rozliczenieData, !sumyRozliczeniaWKwocie(faData, rozliczenieData));
+    if (rozliczenie) docDefinition.content.push(pdfBox(rozliczenie));
 
     // Zaliczki częściowe
     const zaliczkiContent = pdfRenderZaliczkaCzesciowa(faData.zaliczkiCzesciowe);
@@ -2046,36 +1842,16 @@ function pdfRenderRRPodmiotZKorekta(przed, po, tytul) {
   return content;
 }
 
-// Płatność RR. Rozdzielamy rachunki wprost — pomylenie kierunku to najgroźniejszy
-// błąd w tym dokumencie: przelew idzie do ROLNIKA (RachunekBankowy1).
-// null = kolumny „Płatność" nie ma (v1.9.2), jak w HTML i w FA(3).
+// null = kolumny „Płatność" nie ma (v1.9.2). Pary wspólne z HTML (platnoscRRPary).
 function pdfRenderRRPaymentInfo(pl) {
-  if (!pl) return null;
-
-  const rows = [];
-  if (pl.platnoscInna && pl.opisPlatnosci) rows.push(['Forma:', pl.opisPlatnosci]);
-  else if (pl.formaPlatnosciDisplay) rows.push(['Forma:', pl.formaPlatnosciDisplay]);
-
-  // formatNRB (renderer.js) grupuje po cztery cyfry — numer przepisuje się do
-  // przelewu ręcznie, więc czytelność ma tu realne znaczenie.
-  // Ten sam komplet pól dla obu rachunków, jak w HTML (renderRRPaymentInfoHTML).
-  const rachunek = (r, etykieta) => {
-    rows.push([etykieta, formatNRB(r.nrRB) + (r.nazwaBanku ? ` (${r.nazwaBanku})` : '')]);
-    if (r.swift) rows.push(['SWIFT:', r.swift]);
-    if (r.opis) rows.push(['Opis rachunku:', r.opis]);
-  };
-  for (const r of pl.rachunkiRolnika) rachunek(r, 'Rachunek rolnika:');
-  for (const r of pl.rachunkiNabywcy) rachunek(r, 'Rachunek nabywcy:');
-  if (pl.ipksef) rows.push(['IPKSeF:', pl.ipksef]);
+  const pary = platnoscRRPary(pl);
   // Klikalny tylko zwykły adres http(s) — jak w HTML
-  if (pl.linkDoPlatnosci) {
-    rows.push(['Link do płatności:', isHttpUrl(pl.linkDoPlatnosci)
+  if (pl && pl.linkDoPlatnosci) {
+    pary.push(['Link do płatności', { pdf: isHttpUrl(pl.linkDoPlatnosci)
       ? { text: pl.linkDoPlatnosci, link: pl.linkDoPlatnosci, color: '#3498db', decoration: 'underline', fontSize: 7 }
-      : { text: pl.linkDoPlatnosci, fontSize: 7 }]);
+      : { text: pl.linkDoPlatnosci, fontSize: 7 } }]);
   }
-
-  if (rows.length === 0) return null;
-  return [pdfKvTable(rows.map(([k, v]) => [{ text: k, color: '#555555' }, typeof v === 'string' ? { text: v } : v]))];
+  return pdfKv(pary);
 }
 
 // Wiersz tabeli pozycji RR — 10 kolumn (lustro rrRowHTML).
@@ -2253,11 +2029,8 @@ function pdfRRHeaderConsistencyCheck(rrData) {
 }
 
 function pdfRenderRRDokumentyZaplaty(rrData) {
-  if (!rrData.dokumentyZaplaty || rrData.dokumentyZaplaty.length === 0) return null;
-  const items = rrData.dokumentyZaplaty.map(d => ({
-    text: d.nr + (d.data ? ` (z dnia ${d.data})` : ''), fontSize: 7.5
-  }));
-  return [pdfSectionHeader('DOKUMENTY ZAPŁATY', 0), pdfCreateGrid(items, 3)];
+  const kv = pdfKv(dokumentyZaplatyPary(rrData));
+  return kv ? [pdfSectionHeader('DOKUMENTY ZAPŁATY', 0), kv] : null;
 }
 
 // Dodatkowe opisy (TKluczWartosc) — ogólne i przypisane do wierszy.
@@ -2500,7 +2273,8 @@ function generateRRPdfWithPdfMake(action = 'download') {
     const headerCheck = pdfRRHeaderConsistencyCheck(rrData);
     if (headerCheck) docDefinition.content.push(headerCheck);
 
-    if (rozliczenieData) docDefinition.content.push(pdfBox(pdfRenderRozliczenie(rozliczenieData)));
+    const rozliczenie = pdfRenderRozliczenie(rozliczenieData);   // RR: bez bloku kwoty — sumy zostają
+    if (rozliczenie) docDefinition.content.push(pdfBox(rozliczenie));
 
     const dokZaplaty = pdfRenderRRDokumentyZaplaty(rrData);
     if (dokZaplaty) docDefinition.content.push(pdfBox(dokZaplaty));

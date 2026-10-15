@@ -134,11 +134,22 @@ const bankAccountTypeMap = { // TRachunekWlasnyBanku
 // UWAGA: szuka na DOWOLNEJ głębokości i zwraca pierwsze trafienie. Tam, gdzie ta sama
 // nazwa występuje w kontenerze także głębiej (Platnosc → ZaplataCzesciowa), trzeba
 // użyć getChildText — patrz niżej.
+// Tekst pola z XML (v1.9.3): znaki końca linii wystawcy zostają — tak robi generator rządowy
+// (decyzja Jakuba: pokazujemy oryginał; w v1.9.1 PDF zwijał stopkę do jednej linii). Ujednolicamy
+// tylko zapis: CR, CRLF, NEL, LS, PS → "\n"; spacje i tabulatory w linii → jedna spacja, linie
+// bez wcięć (ładnie sformatowany plik), najwyżej jedna pusta linia z rzędu. Spacja
+// nierozdzielająca zostaje. HTML pokazuje te linie przez `white-space: pre-line` (.tekst-xml,
+// .kv-w), PDF — pdfmake łamie na "\n" sam. Pułapka 63.
+function tekstZXml(v) {
+  return String(v).replace(/\r\n?|[\u0085\u2028\u2029]/g, '\n').replace(/[ \t\f\v]+/g, ' ')
+    .split('\n').map(l => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 function getText(node, tag) {
   if (!node) return "";
   const el = node.getElementsByTagNameNS(ns, tag)[0];
   if (!el) return "";
-  return el.textContent.trim();
+  return tekstZXml(el.textContent);
 }
 
 // Tekst BEZPOŚREDNIEGO dziecka. W Platnosc element ZaplataCzesciowa ma własne
@@ -148,7 +159,7 @@ function getText(node, tag) {
 function getChildText(node, tag) {
   if (!node) return "";
   for (const el of node.children) {
-    if (el.localName === tag && el.namespaceURI === ns) return el.textContent.trim();
+    if (el.localName === tag && el.namespaceURI === ns) return tekstZXml(el.textContent);
   }
   return "";
 }

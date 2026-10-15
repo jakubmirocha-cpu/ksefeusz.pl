@@ -237,7 +237,7 @@ function daneFakturyHTML(d) {
   const w = daneFakturyWiersze(d);
   if (w.length === 0) return '';
   return `<div class="col"><h2>${tUpper('Dane faktury')}</h2>`
-    + w.map(([e, linie]) => `<div><strong>${e}:</strong> ${linie.join('<br>')}</div>`).join('') + '</div>';
+    + kvHTML(w) + '</div>';
 }
 
 function dwieKolumnyHTML(lewa, prawa) {
@@ -561,47 +561,11 @@ function linkDoPlatnosciHTML(url) {
     : url;
 }
 
-// Pusty wynik ('') = kolumny „Płatność" nie ma (v1.9.2; do v1.9.1 nagłówek i „—").
+// Pusty wynik ('') = kolumny „Płatność" nie ma (v1.9.2). Od v1.9.3 pary wspólne z PDF.
 function renderPaymentInfoHTML(p) {
-  if (!p) return "";
-
-  let html = "";
-
-  // Podstawowe dane
-  if (p.formaPlatnosci) html += `<div><strong>${t('Forma')}:</strong> ${t(paymentMap[p.formaPlatnosci]) || p.formaPlatnosci}</div>`;
-  if (p.platnoscInna && p.opisPlatnosci) html += `<div><strong>${t('Inna forma')}:</strong> ${p.opisPlatnosci}</div>`;
-
-  // Terminy — każdy TerminPlatnosci w osobnym wierszu
-  for (const termin of p.terminy) {
-    const tekst = terminPlatnosciText(termin);
-    if (tekst) html += `<div><strong>${t('Termin')}:</strong> ${tekst}</div>`;
-  }
-
-  // Rachunki
-  for (const rach of p.rachunki) html += rachunekHTML(rach, t('Rachunek'));
-  for (const rach of p.rachunkiFaktora) html += rachunekHTML(rach, t('Rachunek faktora'));
-
-  // Zapłacono
-  if (p.zaplacono) html += `<div><strong>${t('Zapłacono')}:</strong> ${t('Tak, dnia')} ${p.dataZaplaty}</div>`;
-
-  // Zapłaty częściowe
-  if (p.znacznikZaplatyCzesciowej || p.zaplatyCzesciowe.length > 0) {
-    html += `<div><strong>${t('Zapłaty częściowe')}:</strong> ${znacznikZaplatyText(p)}</div>`;
-    for (const z of p.zaplatyCzesciowe) {
-      html += `<div style="margin-left: 10px;"><small>- ${zaplataCzesciowaText(z)}</small></div>`;
-    }
-  }
-
-  // Skonto
-  if (p.skonto) {
-    html += `<div><strong>${t('Skonto')}:</strong> ${p.skonto.warunki || ''} ${p.skonto.wysokosc ? '(' + p.skonto.wysokosc + ')' : ''}</div>`;
-  }
-
-  // Link i IPKSeF
-  if (p.linkDoPlatnosci) html += `<div><strong>${t('Link do płatności')}:</strong> ${linkDoPlatnosciHTML(p.linkDoPlatnosci)}</div>`;
-  if (p.ipksef) html += `<div><strong>IPKSeF:</strong> ${p.ipksef}</div>`;
-
-  return html;
+  const pary = platnoscPary(p);
+  if (p && p.linkDoPlatnosci) pary.push([t('Link do płatności'), linkDoPlatnosciHTML(p.linkDoPlatnosci)]);
+  return kvHTML(pary);
 }
 
 // Efektywna cena jednostkowa po rabacie = kwotaNetto / ilość. Zwraca liczbę
@@ -648,6 +612,9 @@ function dodatkiWiersza(w, forPdf = false) {
   if (w.cn) d.push(`CN: ${w.cn}`);
   if (w.pkob) d.push(`PKOB: ${w.pkob}`);
   if (niezerowa(w.kwotaAkcyzy)) d.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy, forPdf)}`);
+  // Stawka OSS stoi w kolumnie VAT%, gdy P_12 jest puste (core.js). Gdy wystawca podał obie,
+  // kolumna pokazuje P_12, a OSS — tutaj, żeby nie zniknęło (v1.9.3).
+  if (w.stawkaOSS && w.stawkaVat) d.push(`OSS: ${formatProcent(w.stawkaOSS)}%`);
   // Rabat — dwa źródła, deduplikujemy:
   //  1) jawne P_10 (w.opusty) — pokazujemy jako "Opust: X" tylko gdy NIE pojawi się
   //     wyliczony "Rabat: X (Y%)" niżej (typowo P_10 jest wliczone w kwotaNetto i te dwa
@@ -731,7 +698,7 @@ function rowHTML(w, isBefore, kol) {
   return `
 <tr class="${rowClass}">
   <td class="center">${w.nrWiersza || ''}</td>
-  <td>${pelnyOpis}</td>
+  <td class="tekst-xml">${pelnyOpis}</td>
   ${kol.indeks ? `<td>${w.indeks || '—'}</td>` : ''}
   ${kol.gtin ? `<td>${w.gtin || '—'}</td>` : ''}
   <td class="right">${fmtQty(w.iloscXml)}</td>
@@ -993,224 +960,224 @@ function vatHeaderConsistencyCheckHTML(faData) {
   `;
 }
 
-function renderRozliczenieHTML(r) {
-  if (!r) return "";
+// ============================================================================
+// DOLNE SEKCJE (v1.9.3) — pary etykieta–wartość wspólne dla HTML i PDF
+// ============================================================================
+// Do v1.9.2 HTML pokazywał każdy fakt w osobnej szarej ramce z etykietą wersalikami (po trzy
+// w rzędzie), a PDF — wyrównane pary. Od v1.9.3 oba tory rysują te same pary z jednej funkcji
+// (…Pary): HTML przez kvHTML, PDF przez pdfKv — szara etykieta, czarna wartość (decyzja
+// Jakuba D2). Wartość pary: tekst, lista linii albo { tekst, dopisek, mocno } — dopisek drobnym
+// szarym krojem (np. dane rachunku pod numerem). Etykieta bez dwukropka (dodaje go rysowanie).
+// Tekst z XML — bez zmiany wielkości liter (do v1.9.2 klasa .info-label zamieniała na
+// wersaliki klucze DodatkowyOpis i nagłówki bloków załącznika) i ze znakami końca linii
+// wystawcy (getText, pułapka 63): w HTML `white-space: pre-line` na wartościach.
 
-  let html = `<div class="additional-info no-break"><h2>${t('Rozliczenie')}</h2><div class="info-grid">`;
-  let hasContent = false;
-
-  // Obciążenia
-  for (let obc of r.obciazenia) {
-    if (obc.kwota && obc.powod) {
-      html += `<div class="info-item">
-        <span class="info-label">${t('Obciążenie')}</span>
-        <strong>${formatPrice(obc.kwota)}</strong><br>
-        <small>${obc.powod}</small>
-      </div>`;
-      hasContent = true;
-    }
+function kvWartoscHTML(v) {
+  if (Array.isArray(v)) return v.join('<br>');
+  if (v && typeof v === 'object') {
+    const tekst = v.mocno ? `<strong>${v.tekst}</strong>` : (v.tekst || '');
+    const dopisek = [].concat(v.dopisek || []).filter(Boolean);
+    return tekst + (dopisek.length ? `<div class="kv-dopisek">${dopisek.join('<br>')}</div>` : '');
   }
+  return v;
+}
 
-  if (r.sumaObciazen) {
-    html += `<div class="info-item">
-      <span class="info-label">${t('Suma obciążeń')}</span>
-      <strong>${formatPrice(r.sumaObciazen)}</strong>
-    </div>`;
-    hasContent = true;
+function kvHTML(pary) {
+  if (!pary || pary.length === 0) return '';
+  return '<div class="kv">' + pary.map(([e, v, title]) =>
+    `<div class="kv-e"${title ? ` title="${title}"` : ''}>${e}:</div><div class="kv-w">${kvWartoscHTML(v)}</div>`).join('') + '</div>';
+}
+
+// Sekcja dolnej części: nagłówek jak w górnej (wersaliki, linia), bez ramek. `tytul` gotowy —
+// FA(3) podaje tUpper('…'), RR napis polski (bez i18n).
+function sekcjaHTML(tytul, tresc) {
+  return tresc ? `<div class="sekcja"><h2>${tytul}</h2>${tresc}</div>` : '';
+}
+
+// Płatność FA(3) — bez linku do płatności (każdy tor robi go sam: HTML klikalny tylko
+// http(s), PDF z polem link). Do v1.9.2 HTML i PDF miały osobne listy i różne brzmienia
+// („Zapłacono: Tak, dnia …" / „Zapłacono: …", „Link do płatności" / „Link").
+function platnoscPary(p, forPdf = false) {
+  if (!p) return [];
+  const pary = [];
+  if (p.formaPlatnosci) pary.push([t('Forma'), t(paymentMap[p.formaPlatnosci]) || p.formaPlatnosci]);
+  if (p.platnoscInna && p.opisPlatnosci) pary.push([t('Inna forma'), p.opisPlatnosci]);
+  for (const termin of p.terminy) {
+    const tekst = terminPlatnosciText(termin);
+    if (tekst) pary.push([t('Termin'), tekst]);
   }
-
-  // Odliczenia
-  for (let odl of r.odliczenia) {
-    if (odl.kwota && odl.powod) {
-      html += `<div class="info-item">
-        <span class="info-label">${t('Odliczenie')}</span>
-        <strong>${formatPrice(odl.kwota)}</strong><br>
-        <small>${odl.powod}</small>
-      </div>`;
-      hasContent = true;
-    }
+  const rachunek = (rach, etykieta) => {
+    if (!rach.nrRB) return;
+    const dopisek = [rach.swift ? `SWIFT: ${rach.swift}` : '', rach.typWlasny ? (t(bankAccountTypeMap[rach.typWlasny]) || t('rachunek własny')) : '',
+      rach.nazwaBanku, rach.opis].filter(Boolean).join(' • ');
+    pary.push([etykieta, { tekst: formatujRachunek(rach.nrRB), dopisek }]);
+  };
+  for (const rach of p.rachunki) rachunek(rach, t('Rachunek'));
+  for (const rach of p.rachunkiFaktora) rachunek(rach, t('Rachunek faktora'));
+  if (p.zaplacono) pary.push([t('Zapłacono'), p.dataZaplaty]);
+  if (p.znacznikZaplatyCzesciowej || p.zaplatyCzesciowe.length > 0) {
+    pary.push([t('Zapłaty częściowe'), { tekst: znacznikZaplatyText(p) || '', dopisek: p.zaplatyCzesciowe.map(z => zaplataCzesciowaText(z, forPdf)) }]);
   }
+  if (p.skonto) pary.push([t('Skonto'), [p.skonto.warunki, p.skonto.wysokosc ? `(${p.skonto.wysokosc})` : ''].filter(Boolean).join(' ')]);
+  if (p.ipksef) pary.push(['IPKSeF', p.ipksef]);
+  return pary;
+}
 
-  if (r.sumaOdliczen) {
-    html += `<div class="info-item">
-      <span class="info-label">${t('Suma odliczeń')}</span>
-      <strong>${formatPrice(r.sumaOdliczen)}</strong>
-    </div>`;
-    hasContent = true;
+// Płatność RR — rachunek rolnika i nabywcy rozdzielone wprost (przelew idzie do ROLNIKA).
+// Bez i18n, jak cały RR.
+function platnoscRRPary(pl) {
+  if (!pl) return [];
+  const pary = [];
+  if (pl.platnoscInna && pl.opisPlatnosci) pary.push(['Forma', pl.opisPlatnosci]);
+  else if (pl.formaPlatnosciDisplay) pary.push(['Forma', pl.formaPlatnosciDisplay]);
+  const rachunek = (r, etykieta) => pary.push([etykieta, {
+    tekst: formatNRB(r.nrRB) + (r.nazwaBanku ? ` (${r.nazwaBanku})` : ''),
+    dopisek: [r.swift ? `SWIFT: ${r.swift}` : '', r.opis].filter(Boolean).join(' • ')
+  }]);
+  for (const r of pl.rachunkiRolnika) rachunek(r, 'Rachunek rolnika');
+  for (const r of pl.rachunkiNabywcy) rachunek(r, 'Rachunek nabywcy');
+  if (pl.ipksef) pary.push(['IPKSeF', pl.ipksef]);
+  return pary;
+}
+
+// Rozliczenie: pozycje obciążeń i odliczeń; sumy i „Do zapłaty" / „Do rozliczenia" tylko,
+// gdy nie stoją już w bloku kwoty pod tabelą VAT (decyzja Jakuba D1, v1.9.3). W RR bloku
+// kwoty nie ma, więc tam zostają.
+function rozliczeniePary(r, zSumami = true, forPdf = false) {
+  if (!r) return [];
+  const pary = [];
+  const pozycja = x => `${formatPrice(x.kwota, forPdf)}${x.powod ? ' — ' + x.powod : ''}`;
+  for (const obc of r.obciazenia) if (obc.kwota) pary.push([t('Obciążenie'), pozycja(obc)]);
+  if (zSumami && r.sumaObciazen) pary.push([t('Suma obciążeń'), formatPrice(r.sumaObciazen, forPdf)]);
+  for (const odl of r.odliczenia) if (odl.kwota) pary.push([t('Odliczenie'), pozycja(odl)]);
+  if (zSumami && r.sumaOdliczen) pary.push([t('Suma odliczeń'), formatPrice(r.sumaOdliczen, forPdf)]);
+  if (zSumami && r.doZaplaty) pary.push([t('Do zapłaty'), { tekst: formatPrice(r.doZaplaty, forPdf), mocno: true }]);
+  if (zSumami && r.doRozliczenia) pary.push([t('Do rozliczenia'), { tekst: formatPrice(r.doRozliczenia, forPdf), mocno: true }]);
+  return pary;
+}
+
+// Czy sumy Rozliczenia stoją w bloku kwoty FA(3) (kwotaNaleznosci) — wtedy nie powtarzamy.
+function sumyRozliczeniaWKwocie(faData, r) {
+  return !!(r && (r.doZaplaty || r.doRozliczenia) && hasVatSummaryData(faData));
+}
+
+function zaliczkiCzesciowePary(z, forPdf = false) {
+  if (!z || !z.zaplaty) return [];
+  return z.zaplaty.map(p => [t('Zaliczka'), [
+    p.dataOtrzymania ? `${t('Data otrzymania')}: ${p.dataOtrzymania}` : '',
+    p.kwota ? `${t('Kwota')}: ${formatPrice(p.kwota, forPdf)}` : '',
+    p.kursWaluty ? `${t('Kurs waluty')}: ${formatLiczbaXml(p.kursWaluty)}` : ''
+  ].filter(Boolean).join(' · ')]);
+}
+
+function dodatkoweInformacjePary(d, forPdf = false) {
+  const p = [];
+  if (d.wz && d.wz.length > 0) p.push(['WZ', d.wz.join(', ')]);
+  if (d.fp) p.push([t('Faktura do paragonu'), t('Tak'), t('Faktura, o której mowa w art. 109 ust. 3d ustawy')]);
+  if (d.tp) p.push([t('Powiązania'), t('Tak')]);
+  if (d.zwrotAkcyzy) p.push([t('Zwrot akcyzy'), t('Tak')]);
+  if (d.kursWalutyZ) p.push([t('Kurs waluty'), formatLiczbaXml(d.kursWalutyZ)]);
+  if (d.p15zk) p.push([t('Kwota przed korektą'), formatPrice(d.p15zk, forPdf)]);
+  if (d.kursWalutyZK) p.push([t('Kurs waluty przed korektą'), formatLiczbaXml(d.kursWalutyZK)]);
+  if (d.okresFaKorygowanej) p.push([t('Okres korekty'), d.okresFaKorygowanej]);
+  return p;
+}
+
+function warunkiTransakcjiPary(w) {
+  if (!w) return [];
+  const p = [];
+  const lista = l => (l || []).map(x => (x.nr && x.data) ? `${x.nr} ${t('z dnia')} ${x.data}` : (x.nr || x.data)).filter(Boolean);
+  if (lista(w.umowy).length) p.push([t('Umowy'), lista(w.umowy).join('; ')]);
+  if (lista(w.zamowienia).length) p.push([t('Zamówienia'), lista(w.zamowienia).join('; ')]);
+  if (w.partie && w.partie.length) p.push([t('Partie towaru'), w.partie.join(', ')]);
+  if (w.warunkiDostawy) p.push([t('Incoterms'), w.warunkiDostawy]);
+  if (w.kursUmowny && w.walutaUmowna) p.push([t('Kurs umowny'), `1 ${w.walutaUmowna} = ${formatLiczbaXml(w.kursUmowny)} PLN`]);
+  // Podmiot pośredniczący (transakcja łańcuchowa) — tylko „tak" (v1.9.1)
+  if (w.podmiotPosredniczacy) p.push([t('Transakcja łańcuchowa'), t('Tak (podmiot pośredniczący)')]);
+  return p;
+}
+
+// Transport (v1.9.3, punkt 3.2): każde pole w osobnej linii — do v1.9.2 pola zlewały się
+// w HTML w jeden akapit, a PDF miał niespójne wcięcia; obie listy były osobnymi kopiami.
+// Zwraca { tytul, pary }; `forPdf` — NIP przewoźnika w HTML z ostrzeżeniem o sumie kontrolnej.
+function transportBlok(tr, nr, ile, forPdf = false) {
+  const rodzaj = tr.rodzaj ? (t(transportTypeMap[tr.rodzaj]) || tr.rodzaj)
+    : (tr.transportInny && tr.opisInnegoTransportu) ? `${tr.opisInnegoTransportu} ${t('(inny)')}` : '';
+  const tytul = `${t('Transport')}${ile > 1 ? ' ' + nr : ''}${rodzaj ? ' — ' + rodzaj : ''}`;
+  const p = [];
+  const prz = tr.przewoznik;
+  if (prz) {
+    if (prz.nazwa) p.push([t('Przewoźnik'), prz.nazwa]);
+    if (prz.nip) p.push(['NIP', forPdf ? prz.nip : nipHtml(prz.nip)]);
+    if (prz.kodUE && prz.nrVatUE) p.push([t('VAT UE'), `${prz.kodUE} ${prz.nrVatUE}`]);
+    if (prz.kodKrajuId && prz.nrID) p.push([t('ID zagraniczny'), `${prz.kodKrajuId} ${prz.nrID}`]);
+    if (prz.brakID) p.push(['NIP', t('bez identyfikatora podatkowego')]);
+    if (prz.adres) p.push([t('Adres'), adresZGln(prz.adres).trim()]);
   }
-
-  if (r.doZaplaty) {
-    html += `<div class="info-item" style="background: #e8f8f5;">
-      <span class="info-label">${t('Do zapłaty')}</span>
-      <strong>${formatPrice(r.doZaplaty)}</strong>
-    </div>`;
-    hasContent = true;
+  if (tr.nrZlecenia) p.push([t('Zlecenie transportu'), tr.nrZlecenia]);
+  const opakowanie = tr.jednostkaOpakowania ? ` (${tr.jednostkaOpakowania})` : '';
+  if (tr.ladunek) p.push([t('Ładunek'), (t(cargoMap[tr.ladunek]) || tr.ladunek) + opakowanie]);
+  else if (tr.ladunekInny && tr.opisInnegoLadunku) p.push([t('Ładunek'), `${tr.opisInnegoLadunku} ${t('(inny)')}${opakowanie}`]);
+  if (tr.dataRozp || tr.dataZak) {
+    p.push([t('Termin transportu'), [tr.dataRozp ? `${t('od:')} ${formatDataCzas(tr.dataRozp)}` : '', tr.dataZak ? `${t('do:')} ${formatDataCzas(tr.dataZak)}` : ''].filter(Boolean).join(' ')]);
   }
+  if (tr.wysylkaZ) p.push([t('Wysyłka z'), adresZGln(tr.wysylkaZ).trim()]);
+  if (tr.wysylkaDo) p.push([t('Wysyłka do'), adresZGln(tr.wysylkaDo).trim()]);
+  if (tr.wysylkaPrzez && tr.wysylkaPrzez.length > 0) p.push([t('Wysyłka przez'), tr.wysylkaPrzez.map((x, i) => `${i + 1}. ${adresZGln(x).trim()}`)]);
+  return { tytul, pary: p };
+}
 
-  if (r.doRozliczenia) {
-    html += `<div class="info-item" style="background: #fef5e7;">
-      <span class="info-label">${t('Do rozliczenia')}</span>
-      <strong>${formatPrice(r.doRozliczenia)}</strong>
-    </div>`;
-    hasContent = true;
-  }
+function pojazdPary(pojazd) {
+  const p = [];
+  if (pojazd.dataDopuszczenia) p.push([t('Data dopuszczenia'), pojazd.dataDopuszczenia]);
+  if (pojazd.nrWiersza) p.push([t('Nr wiersza'), pojazd.nrWiersza]);
+  const dane = [pojazd.marka, pojazd.model, pojazd.kolor ? `(${pojazd.kolor})` : '', pojazd.nrRej ? `[${pojazd.nrRej}]` : '',
+    pojazd.rokProd ? `${t('rocznik')} ${pojazd.rokProd}` : ''].filter(Boolean);
+  if (dane.length) p.push([t('Dane'), dane.join(' ')]);
+  if (pojazd.przebieg) p.push([t('Przebieg'), `${pojazd.przebieg} km`]);
+  const numery = [pojazd.vin ? `VIN: ${pojazd.vin}` : '', pojazd.nadwozie ? `${t('nadwozie')}: ${pojazd.nadwozie}` : '',
+    pojazd.podwozie ? `${t('podwozie')}: ${pojazd.podwozie}` : '', pojazd.rama ? `${t('rama')}: ${pojazd.rama}` : ''].filter(Boolean);
+  if (numery.length) p.push([t('Numery'), numery.join(' ')]);
+  if (pojazd.typ) p.push([t('Typ'), pojazd.typ]);
+  if (pojazd.godzinyLodz) p.push([t('Godziny robocze (jednostka pływająca)'), pojazd.godzinyLodz]);
+  if (pojazd.kadlub) p.push([t('Nr kadłuba'), pojazd.kadlub]);
+  if (pojazd.godzinySamolot) p.push([t('Godziny robocze (statek powietrzny)'), pojazd.godzinySamolot]);
+  if (pojazd.fabryczny) p.push([t('Nr fabryczny'), pojazd.fabryczny]);
+  return p;
+}
 
-  html += '</div></div>';
-  return hasContent ? html : "";
+function rejestryPary(rej) {
+  const p = [];
+  if (rej.pelnaNazwa) p.push([t('Pełna nazwa'), rej.pelnaNazwa]);
+  if (rej.krs) p.push(['KRS', rej.krs]);
+  if (rej.regon) p.push(['REGON', rej.regon]);
+  if (rej.bdo) p.push(['BDO', rej.bdo]);
+  return p;
+}
+
+// RR: dowody zapłaty (art. 116 ust. 6 ustawy) — bez i18n
+function dokumentyZaplatyPary(rrData) {
+  return (rrData.dokumentyZaplaty || []).map(d => ['Dokument zapłaty', d.nr + (d.data ? ` z dnia ${d.data}` : '')]);
+}
+
+function renderRozliczenieHTML(r, zSumami = true) {
+  return sekcjaHTML(tUpper('Rozliczenie'), kvHTML(rozliczeniePary(r, zSumami)));
 }
 
 
 function renderZaliczkaCzesciowaHTML(zaliczkiData) {
-  if (!zaliczkiData || !zaliczkiData.zaplaty || zaliczkiData.zaplaty.length === 0) return "";
-
-  let html = `<div class="additional-info"><h2>${t('Zaliczki częściowe')}</h2><div class="info-grid">`;
-
-  for (let z of zaliczkiData.zaplaty) {
-    html += `<div class="info-item" style="grid-column: span 3;">`;
-    html += `<span class="info-label">${t('Zaliczka')}</span>`;
-    if (z.dataOtrzymania) html += `<div><strong>${t('Data otrzymania')}:</strong> ${z.dataOtrzymania}</div>`;
-    if (z.kwota) html += `<div><strong>${t('Kwota')}:</strong> ${formatPrice(z.kwota)}</div>`;
-    if (z.kursWaluty) html += `<div><strong>${t('Kurs waluty')}:</strong> ${formatLiczbaXml(z.kursWaluty)}</div>`;
-    html += `</div>`;
-  }
-
-  html += '</div></div>';
-  return html;
+  return sekcjaHTML(tUpper('Zaliczki częściowe'), kvHTML(zaliczkiCzesciowePary(zaliczkiData)));
 }
 
 function renderWarunkiTransakcjiHTML(w) {
   if (!w) return '';
-
-  let html = `<div class="additional-info"><h2>${t('Warunki transakcji')}</h2><div class="info-grid">`;
-  let hasContent = false;
-
-  // Umowy
-  if (w.umowy && w.umowy.length > 0) {
-    const umowyList = w.umowy.map(u => (u.nr && u.data) ? `${u.nr} ${t('z dnia')} ${u.data}` : (u.nr || u.data)).filter(Boolean);
-    if (umowyList.length > 0) {
-      html += `<div class="info-item"><span class="info-label">${t('Umowy')}:</span> ${umowyList.join('; ')}</div>`;
-      hasContent = true;
-    }
-  }
-
-  // Zamówienia
-  if (w.zamowienia && w.zamowienia.length > 0) {
-    const zamowieniaList = w.zamowienia.map(z => (z.nr && z.data) ? `${z.nr} ${t('z dnia')} ${z.data}` : (z.nr || z.data)).filter(Boolean);
-    if (zamowieniaList.length > 0) {
-      html += `<div class="info-item"><span class="info-label">${t('Zamówienia')}:</span> ${zamowieniaList.join('; ')}</div>`;
-      hasContent = true;
-    }
-  }
-
-  // Partie towaru
-  if (w.partie && w.partie.length > 0) {
-    html += `<div class="info-item"><span class="info-label">${t('Partie towaru')}:</span> ${w.partie.join(', ')}</div>`;
-    hasContent = true;
-  }
-
-  // Warunki dostawy (Incoterms)
-  if (w.warunkiDostawy) {
-    html += `<div class="info-item"><span class="info-label">${t('Incoterms')}:</span> ${w.warunkiDostawy}</div>`;
-    hasContent = true;
-  }
-
-  // Kurs umowny
-  if (w.kursUmowny && w.walutaUmowna) {
-    html += `<div class="info-item"><span class="info-label">${t('Kurs umowny')}:</span> 1 ${w.walutaUmowna} = ${formatLiczbaXml(w.kursUmowny)} PLN</div>`;
-    hasContent = true;
-  }
-
-  // Podmiot pośredniczący (transakcja łańcuchowa) — tylko „tak". Do v1.9.0 warunek
-  // `!== null` przepuszczał też false, więc „Nie" stało nawet bez tego pola w XML.
-  if (w.podmiotPosredniczacy) {
-    html += `<div class="info-item"><span class="info-label">${t('Transakcja łańcuchowa')}:</span> ${t('Tak (podmiot pośredniczący)')}</div>`;
-    hasContent = true;
-  }
-
-  html += '</div>';
-
-  // Transport
-  const maTransport = w.transporty && w.transporty.length > 0;
-  if (maTransport) {
-    hasContent = true;
-    html += '<div style="margin-top: 5px;">';
-    for (let tr of w.transporty) {
-      html += '<div class="info-item" style="grid-column: span 3; margin-bottom: 5px;">';
-      html += `<span class="info-label">${t('Transport')}</span>`;
-
-      // Rodzaj transportu
-      if (tr.rodzaj) {
-        html += `<div><strong>${t('Rodzaj')}:</strong> ${t(transportTypeMap[tr.rodzaj]) || tr.rodzaj}</div>`;
-      } else if (tr.transportInny && tr.opisInnegoTransportu) {
-        html += `<div><strong>${t('Rodzaj')}:</strong> ${tr.opisInnegoTransportu} ${t('(inny)')}</div>`;
-      }
-
-		  // Przewoźnik - rozszerzona wersja
-	if (tr.przewoznik) {
-	  html += `<div><strong>${t('Przewoźnik')}:</strong> `;
-	  if (tr.przewoznik.nazwa) html += tr.przewoznik.nazwa;
-	  html += `</div>`;
-
-	  if (tr.przewoznik.nip) html += `<div><small>NIP: ${nipHtml(tr.przewoznik.nip)}</small></div>`;
-	  if (tr.przewoznik.kodUE && tr.przewoznik.nrVatUE) html += `<div><small>${t('VAT UE')}: ${tr.przewoznik.kodUE} ${tr.przewoznik.nrVatUE}</small></div>`;
-	  if (tr.przewoznik.kodKrajuId && tr.przewoznik.nrID) html += `<div><small>${t('ID zagraniczny')}: ${tr.przewoznik.kodKrajuId} ${tr.przewoznik.nrID}</small></div>`;
-	  if (tr.przewoznik.brakID) html += `<div><small>${t('bez identyfikatora podatkowego')}</small></div>`;
-
-	  if (tr.przewoznik.adres) {
-		let adresTekst = adresZGln(tr.przewoznik.adres);
-		html += `<div><small>${t('Adres')}: ${adresTekst.trim()}</small></div>`;
-	  }
-	}
-
-      // Numer zlecenia
-      if (tr.nrZlecenia) html += `<div><strong>${t('Zlecenie')}:</strong> ${tr.nrZlecenia}</div>`;
-
-      // Ładunek
-      if (tr.ladunek) {
-        html += `<div><strong>${t('Ładunek')}:</strong> ${t(cargoMap[tr.ladunek]) || tr.ladunek}`;
-        if (tr.jednostkaOpakowania) html += ` (${tr.jednostkaOpakowania})`;
-        html += `</div>`;
-      } else if (tr.ladunekInny && tr.opisInnegoLadunku) {
-        html += `<div><strong>${t('Ładunek')}:</strong> ${tr.opisInnegoLadunku} ${t('(inny)')}`;
-        if (tr.jednostkaOpakowania) html += ` (${tr.jednostkaOpakowania})`;
-        html += `</div>`;
-      }
-
-      // Daty transportu
-      if (tr.dataRozp || tr.dataZak) {
-        let daty = [];
-        if (tr.dataRozp) daty.push(`${t('od:')} ${formatDataCzas(tr.dataRozp)}`);
-        if (tr.dataZak) daty.push(`${t('do:')} ${formatDataCzas(tr.dataZak)}`);
-        html += `<div><strong>${t('Termin')}:</strong> ${daty.join(' ')}</div>`;
-      }
-
-      // Miejsca
-      if (tr.wysylkaZ) {
-        let miejsce = adresZGln(tr.wysylkaZ);
-        html += `<div><strong>${t('Wysyłka z')}:</strong> ${miejsce.trim()}</div>`;
-      }
-
-      if (tr.wysylkaDo) {
-        let miejsce = adresZGln(tr.wysylkaDo);
-        html += `<div><strong>${t('Wysyłka do')}:</strong> ${miejsce.trim()}</div>`;
-      }
-
-      if (tr.wysylkaPrzez && tr.wysylkaPrzez.length > 0) {
-        const przezList = tr.wysylkaPrzez.map((p, idx) => {
-          let miejsce = adresZGln(p);
-          return `${idx + 1}. ${miejsce}`;
-        }).join('; ');
-        html += `<div><strong>${t('Wysyłka przez')}:</strong> ${przezList}</div>`;
-      }
-
-      html += `</div>`;
-    }
-    html += '</div>';
-    hasContent = true;
-  }
-
-  html += '</div>';
-  return hasContent ? html : "";
+  let tresc = kvHTML(warunkiTransakcjiPary(w));
+  const transporty = w.transporty || [];
+  transporty.forEach((tr, i) => {
+    const b = transportBlok(tr, i + 1, transporty.length);
+    tresc += `<h3>${b.tytul}</h3>${kvHTML(b.pary)}`;
+  });
+  return sekcjaHTML(tUpper('Warunki transakcji'), tresc);
 }
 
 // Pasek oznaczeń pod nagłówkiem (v1.9.2) — adnotacje na „tak", jedna lista dla HTML i PDF.
@@ -1254,89 +1221,20 @@ function oznaczeniaHTML(a) {
 
 function renderNoweSrodkiHTML(a) {
   if (!a?.noweSrodkiTransportu) return '';
-
   const nst = a.noweSrodkiTransportu;
-
   // P_22N („brak wewnątrzwspólnotowej dostawy nowych środków transportu") — nie pokazujemy
   if (nst.p22n) return '';
-
-  let html = `<div class="additional-info"><h2>${t('Nowe środki transportu')}</h2><div class="info-grid">`;
-
-  if (nst.p42_5) {
-    html += `<div class="info-item"><span class="info-label">${t('Art. 42 ust. 5')}</span> ${t('Tak')}</div>`;
-  }
-
-  for (let pojazd of nst.pojazdy) {
-    html += `<div class="info-item" style="grid-column: span 3;">`;
-    html += `<span class="info-label">${t('Nowy środek transportu')}</span>`;
-    if (pojazd.dataDopuszczenia) html += `<div><strong>${t('Data dopuszczenia')}:</strong> ${pojazd.dataDopuszczenia}</div>`;
-    if (pojazd.nrWiersza) html += `<div><strong>${t('Nr wiersza')}:</strong> ${pojazd.nrWiersza}</div>`;
-
-    let dane = [];
-    if (pojazd.marka) dane.push(pojazd.marka);
-    if (pojazd.model) dane.push(pojazd.model);
-    if (pojazd.kolor) dane.push(`(${pojazd.kolor})`);
-    if (pojazd.nrRej) dane.push(`[${pojazd.nrRej}]`);
-    if (pojazd.rokProd) dane.push(`${t('rocznik')} ${pojazd.rokProd}`);
-    if (dane.length > 0) html += `<div><strong>${t('Dane')}:</strong> ${dane.join(' ')}</div>`;
-
-    if (pojazd.przebieg) html += `<div><strong>${t('Przebieg')}:</strong> ${pojazd.przebieg} km</div>`;
-    if (pojazd.vin || pojazd.nadwozie || pojazd.podwozie || pojazd.rama) {
-      let numery = [];
-      if (pojazd.vin) numery.push(`VIN: ${pojazd.vin}`);
-      if (pojazd.nadwozie) numery.push(`${t('nadwozie')}: ${pojazd.nadwozie}`);
-      if (pojazd.podwozie) numery.push(`${t('podwozie')}: ${pojazd.podwozie}`);
-      if (pojazd.rama) numery.push(`${t('rama')}: ${pojazd.rama}`);
-      html += `<div><strong>${t('Numery')}:</strong> ${numery.join(' ')}</div>`;
-    }
-    if (pojazd.typ) html += `<div><strong>${t('Typ')}:</strong> ${pojazd.typ}</div>`;
-    if (pojazd.godzinyLodz) html += `<div><strong>${t('Godziny robocze (jednostka pływająca)')}:</strong> ${pojazd.godzinyLodz}</div>`;
-    if (pojazd.kadlub) html += `<div><strong>${t('Nr kadłuba')}:</strong> ${pojazd.kadlub}</div>`;
-    if (pojazd.godzinySamolot) html += `<div><strong>${t('Godziny robocze (statek powietrzny)')}:</strong> ${pojazd.godzinySamolot}</div>`;
-    if (pojazd.fabryczny) html += `<div><strong>${t('Nr fabryczny')}:</strong> ${pojazd.fabryczny}</div>`;
-
-    html += `</div>`;
-  }
-
-  html += '</div></div>';
-  return html;
+  let tresc = nst.p42_5 ? kvHTML([[t('Art. 42 ust. 5'), t('Tak')]]) : '';
+  nst.pojazdy.forEach((pojazd, i) => {
+    tresc += `<h3>${t('Nowy środek transportu')}${nst.pojazdy.length > 1 ? ' ' + (i + 1) : ''}</h3>${kvHTML(pojazdPary(pojazd))}`;
+  });
+  return sekcjaHTML(tUpper('Nowe środki transportu'), tresc);
 }
 
-// Waluta stoi od v1.9.2 tylko w nagłówku, status sprzedawcy tylko w jego bloku — tu były
-// drugi raz. Bez żadnej pozycji sekcji nie ma.
+// Pary wspólne z PDF (dodatkoweInformacjePary), bez ramek (v1.9.3). Waluta stoi od v1.9.2 tylko
+// w nagłówku, status sprzedawcy tylko w jego bloku. Bez żadnej pozycji sekcji nie ma.
 function renderDodatkoweInformacjeHTML(faData) {
-  let html = `<div class="additional-info"><h2>${t('Dodatkowe informacje')}</h2>`;
-  let infoItems = [];
-
-  if (faData.wz && faData.wz.length > 0) infoItems.push({ label: "WZ", value: faData.wz.join(', ') });
-  if (faData.fp) infoItems.push({ label: t("Faktura do paragonu"), value: t("Tak"), title: t("Faktura, o której mowa w art. 109 ust. 3d ustawy") });
-  if (faData.tp) infoItems.push({ label: t("Powiązania"), value: t("Tak") });
-  if (faData.zwrotAkcyzy) infoItems.push({ label: t("Zwrot akcyzy"), value: t("Tak") });
-  if (faData.kursWalutyZ) infoItems.push({ label: t("Kurs waluty"), value: formatLiczbaXml(faData.kursWalutyZ) });
-  if (faData.p15zk) infoItems.push({ label: t("Kwota przed korektą"), value: formatPrice(faData.p15zk) });
-  if (faData.kursWalutyZK) infoItems.push({ label: t("Kurs waluty przed korektą"), value: formatLiczbaXml(faData.kursWalutyZK) });
-
-  // Okres korekty
-  if (faData.okresFaKorygowanej) {
-    infoItems.push({ label: t("Okres korekty"), value: faData.okresFaKorygowanej });
-  }
-
-  if (infoItems.length > 0) {
-    html += '<div class="info-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 5px;">';
-    for (let item of infoItems) {
-      html += `
-        <div class="info-item"${item.title ? ` title="${item.title}"` : ''} style="border: 1px solid #e0e0e0; padding: 2px 2px; background: #fafafa; border-radius: 3px; display: flex; align-items: baseline; gap: 3px;">
-          <span class="info-label" style="font-weight: bold; color: #2c3e50; font-size: 10px; text-transform: uppercase; white-space: nowrap;">${item.label}:</span>
-          <span style="font-size: 10px;">${item.value}</span>
-        </div>
-      `;
-    }
-    const remaining = infoItems.length % 3;
-    if (remaining !== 0) {
-      for (let i = 0; i < 3 - remaining; i++) html += '<div style="border: none; padding: 3px 5px;"></div>';
-    }
-    html += '</div>';
-  }
+  let html = kvHTML(dodatkoweInformacjePary(faData));
 
   // Dodatkowe opisy (klucz-wartość)
   if (faData.dodatkoweOpisy && faData.dodatkoweOpisy.length > 0) {
@@ -1355,25 +1253,11 @@ function renderDodatkoweInformacjeHTML(faData) {
       }
     });
 
-    // Opisy bez wiersza
+    // Opisy bez wiersza — klucz i wartość z XML w oryginalnej pisowni (do v1.9.2 klucz
+    // wersalikami przez .info-label)
     const opisyBezWiersza = faData.dodatkoweOpisy.filter(o => !o.nrWiersza);
     if (opisyBezWiersza.length > 0) {
-      html += '<div style="margin-top: 10px;">';
-      html += `<h3 style="font-size:12px; margin-bottom:2px;">${t('Informacje ogólne')}</h3>`;
-      html += '<div class="info-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;">';
-      for (let opis of opisyBezWiersza) {
-        html += `
-          <div class="info-item" style="border: 1px solid #e0e0e0; padding: 3px 5px; background: #fafafa; border-radius: 3px; display: flex; align-items: baseline; gap: 2px;">
-            <span class="info-label" style="font-weight: bold; color: #2c3e50; font-size: 10px; text-transform: uppercase; white-space: nowrap;">${opis.klucz}:</span>
-            <span style="font-size: 10px;">${opis.wartosc}</span>
-          </div>
-        `;
-      }
-      const remaining = opisyBezWiersza.length % 3;
-      if (remaining !== 0) {
-        for (let i = 0; i < 3 - remaining; i++) html += '<div style="border: none; padding: 2px 2px;"></div>';
-      }
-      html += '</div></div>';
+      html += `<h3>${t('Informacje ogólne')}</h3>` + kvHTML(opisyBezWiersza.map(o => [o.klucz, o.wartosc]));
     }
 
     // Jeśli są opisy związane z wierszami - wyświetl ZBIORCZĄ TABELĘ
@@ -1382,8 +1266,8 @@ function renderDodatkoweInformacjeHTML(faData) {
       if (rdGroupEl) { rdGroupEl.style.display = 'inline-flex'; }
       const sortedWiersze = Array.from(opisyWedlugWiersza.keys()).sort((a, b) => parseInt(a) - parseInt(b));
       const sortedKlucze = Array.from(wszystkieKlucze).sort();
-      html += '<div class="row-details-section" style="margin-top: 4px;">';
-      html += `<h3 style="font-size:10px; margin-bottom:0px;">${t('Dodatkowe informacje dla wierszy')}</h3>`;
+      html += '<div class="row-details-section">';
+      html += `<h3>${t('Dodatkowe informacje dla wierszy')}</h3>`;
 
       // === ROZWIĄZANIE: GRUPOWANIE KOLUMN W WIERSZE ===
       const MAX_COLUMNS_PER_ROW = 5; // Maksymalnie 3 kolumny danych na wiersz tabeli
@@ -1457,84 +1341,53 @@ function renderDodatkoweInformacjeHTML(faData) {
     }
   }
 
-  if (infoItems.length === 0 && !(faData.dodatkoweOpisy && faData.dodatkoweOpisy.length > 0)) return '';
-  html += '</div>';
-  return html;
+  return sekcjaHTML(tUpper('Dodatkowe informacje'), html);
 }
 
+// Załącznik: nagłówek bloku z XML w oryginalnej pisowni (do v1.9.2 wersalikami przez
+// .info-label), metadane parami, akapity ze znakami końca linii, tabele z liczbami
+// dec/int z przecinkiem i do prawej (komorkaZalacznika — wspólne z PDF).
 function renderZalacznikHTML(zalacznikData) {
   if (!zalacznikData || !zalacznikData.bloki || zalacznikData.bloki.length === 0) return "";
 
-  let html = `<div class="additional-info"><h2>${t('Załączniki')}</h2>`;
-
+  let html = '';
   for (let blok of zalacznikData.bloki) {
-    html += `<div class="info-item" style="grid-column: span 3; margin-bottom: 10px;">`;
+    if (blok.naglowek) html += `<h3>${blok.naglowek}</h3>`;
+    html += kvHTML(blok.metaDane.map(m => [m.klucz, m.wartosc]));
+    for (let akapit of blok.akapity) html += `<p class="tekst-xml zalacznik-akapit">${akapit}</p>`;
 
-    if (blok.naglowek) {
-      html += `<span class="info-label" style="font-size:12px;">${blok.naglowek}</span><br>`;
-    }
-
-    // Metadane
-    for (let meta of blok.metaDane) {
-      html += `<p style="margin:3px 0;"><strong>${meta.klucz}:</strong> ${meta.wartosc}</p>`;
-    }
-
-    // Tekst (akapity)
-    for (let akapit of blok.akapity) {
-      html += `<p style="margin:5px 0;">${akapit}</p>`;
-    }
-
-    // Tabele
     for (let tabela of blok.tabele) {
-      if (tabela.opis) html += `<p><strong>${tabela.opis}</strong></p>`;
-
+      if (tabela.opis) html += `<p class="tekst-xml"><strong>${tabela.opis}</strong></p>`;
       // Metadane tabeli (TMetaDane) — np. „Nr gazomierza", „Typ odczytu" w rozliczeniu
       // paliwa gazowego (przykład z broszury MF). Do v1.8.7 nie były wyświetlane.
-      for (let meta of tabela.metaDane) {
-        html += `<p style="margin:2px 0;"><strong>${meta.klucz}:</strong> ${meta.wartosc}</p>`;
-      }
+      html += kvHTML(tabela.metaDane.map(m => [m.klucz, m.wartosc]));
 
       if (tabela.kolumny.length > 0 && tabela.wiersze.length > 0) {
-        html += '<table style="width:100%; border-collapse:collapse; font-size: 8px; margin:5px 0; border:1px solid #bdc3c7;">';
-
-        // Nagłówek
-        html += '<thead><tr>';
-        for (let kol of tabela.kolumny) {
-          html += `<th style="border:1px solid #bdc3c7; padding:1px 1px 1px 4px; background:#ecf0f1;">${kol.nazwa || ''}</th>`;
-        }
-        html += '</tr></thead>';
-
-        // Dane
-        html += '<tbody>';
+        html += '<table class="zalacznik-tabela"><thead><tr>';
+        for (let kol of tabela.kolumny) html += `<th>${kol.nazwa || ''}</th>`;
+        html += '</tr></thead><tbody>';
         for (let wiersz of tabela.wiersze) {
           html += '<tr>';
           for (let i = 0; i < tabela.kolumny.length; i++) {
             const k = komorkaZalacznika(wiersz[i], (tabela.kolumny[i] || {}).typ);
-            html += `<td class="${k.prawo ? 'right' : ''}" style="border:1px solid #bdc3c7; padding:1px 4px;">${k.tekst}</td>`;
+            html += `<td class="${k.prawo ? 'right' : ''}">${k.tekst}</td>`;
           }
           html += '</tr>';
         }
         html += '</tbody>';
-
-        // Suma
         if (tabela.suma && tabela.suma.length > 0) {
           html += '<tfoot><tr>';
           for (let i = 0; i < tabela.kolumny.length; i++) {
             const k = komorkaZalacznika(tabela.suma[i], (tabela.kolumny[i] || {}).typ);
-            html += `<td class="${k.prawo ? 'right' : ''}" style="border:1px solid #bdc3c7; padding:1px 4px; font-weight:bold;">${k.tekst}</td>`;
+            html += `<td class="${k.prawo ? 'right' : ''}"><strong>${k.tekst}</strong></td>`;
           }
           html += '</tr></tfoot>';
         }
-
         html += '</table>';
       }
     }
-
-    html += `</div>`;
   }
-
-  html += '</div>';
-  return html;
+  return sekcjaHTML(tUpper('Załączniki'), html);
 }
 
 // Dodatki pod opisem wiersza zamówienia — wspólne dla HTML i PDF. Do v1.8.7 PDF miał
@@ -1546,6 +1399,9 @@ function zamowienieDodatki(w, forPdf = false) {
   if (w.cn) d.push(`CN: ${w.cn}`);
   if (w.pkob) d.push(`PKOB: ${w.pkob}`);
   if (niezerowa(w.kwotaAkcyzy)) d.push(`${t('Akcyza')}: ${formatPrice(w.kwotaAkcyzy, forPdf)}`);
+  // Stawka OSS stoi w kolumnie VAT%, gdy P_12 jest puste (core.js). Gdy wystawca podał obie,
+  // kolumna pokazuje P_12, a OSS — tutaj, żeby nie zniknęło (v1.9.3).
+  if (w.stawkaOSS && w.stawkaVat) d.push(`OSS: ${formatProcent(w.stawkaOSS)}%`);
   if (w.gtu) d.push(w.gtuDisplay);
   if (w.procedura) d.push(w.proceduraDisplay);
   if (w.zal15) d.push(t('Zał.15'));
@@ -1567,11 +1423,7 @@ function zamowienieMaIndeks(zamowienieData) {
 function renderZamowienieHTML(zamowienieData) {
   if (!zamowienieData || !zamowienieData.wiersze || zamowienieData.wiersze.length === 0) return "";
 
-  let html = `<div class="additional-info"><h2>${t('Zamówienie/Umowa')}</h2>`;
-
-  if (zamowienieData.wartoscZamowienia) {
-    html += `<div class="info-item"><span class="info-label">${t('Wartość zamówienia')}:</span> ${formatPrice(zamowienieData.wartoscZamowienia)}</div>`;
-  }
+  let html = zamowienieData.wartoscZamowienia ? kvHTML([[t('Wartość zamówienia'), formatPrice(zamowienieData.wartoscZamowienia)]]) : '';
 
   if (zamowienieData.wiersze.length > 0) {
     const kolumnaVat = zamowienieMaKwotyVat(zamowienieData);
@@ -1597,7 +1449,7 @@ function renderZamowienieHTML(zamowienieData) {
 
       html += '<tr>';
       html += `<td class="center">${w.nrWiersza || ''}</td>`;
-      html += `<td>${opisPelny}</td>`;
+      html += `<td class="tekst-xml">${opisPelny}</td>`;
       if (kolumnaIndeks) html += `<td>${w.indeks || '—'}</td>`;
       html += `<td class="right">${fmtQty(w.ilosc)}</td>`;
       html += `<td class="center">${w.jednostka || ''}</td>`;
@@ -1612,36 +1464,17 @@ function renderZamowienieHTML(zamowienieData) {
     html += '</table>';
   }
 
-  html += '</div>';
-  return html;
+  return sekcjaHTML(tUpper('Zamówienie/Umowa'), html);
 }
 
+// Stopka: teksty wystawcy akapitami, ze znakami końca linii z XML (jak generator rządowy
+// i jak PDF — v1.9.3; do v1.9.2 HTML je zwijał), potem dane rejestrowe parami.
 function renderFooterHTML(stopkaData) {
   if (!stopkaData) return "";
-
-  let html = '<div class="footer-section-invoice"><div class="footer-content-invoice">';
-  let hasContent = false;
-
-  if (stopkaData.informacje && stopkaData.informacje.length > 0) {
-    for (let info of stopkaData.informacje) {
-      if (info.stopkaFaktury) {
-        html += `<div class="footer-line"><span class="footer-label">${t('Stopka faktury')}:</span> ${info.stopkaFaktury}</div>`;
-        hasContent = true;
-      }
-    }
-  }
-
-  if (stopkaData.rejestry && stopkaData.rejestry.length > 0) {
-    for (let rej of stopkaData.rejestry) {
-      if (rej.pelnaNazwa) { html += `<div class="footer-line"><span class="footer-label">${t('Pełna nazwa')}:</span> ${rej.pelnaNazwa}</div>`; hasContent = true; }
-      if (rej.krs) { html += `<div class="footer-line"><span class="footer-label">KRS:</span> ${rej.krs}</div>`; hasContent = true; }
-      if (rej.regon) { html += `<div class="footer-line"><span class="footer-label">REGON:</span> ${rej.regon}</div>`; hasContent = true; }
-      if (rej.bdo) { html += `<div class="footer-line"><span class="footer-label">BDO:</span> ${rej.bdo}</div>`; hasContent = true; }
-    }
-  }
-
-  html += '</div></div>';
-  return hasContent ? html : "";
+  let tresc = (stopkaData.informacje || []).filter(i => i.stopkaFaktury)
+    .map(i => `<p class="tekst-xml">${i.stopkaFaktury}</p>`).join('');
+  for (const rej of (stopkaData.rejestry || [])) tresc += kvHTML(rejestryPary(rej));
+  return sekcjaHTML(tUpper('Stopka faktury'), tresc);
 }
 
 // Numer KSeF do nagłówka i do podpisu pod kodem QR — ten sam stan w obu miejscach
@@ -2090,7 +1923,7 @@ function render(xml, fileName, xmlContent) {
   // Podsumowanie i kwota
   containerContent += podsumowanieHTML(faData, platnoscData, rozliczenieData);   // kwota + tabela VAT
   containerContent += vatHeaderConsistencyCheckHTML(faData);
-  containerContent += renderRozliczenieHTML(rozliczenieData);
+  containerContent += renderRozliczenieHTML(rozliczenieData, !sumyRozliczeniaWKwocie(faData, rozliczenieData));
   containerContent += renderZaliczkaCzesciowaHTML(faData.zaliczkiCzesciowe);
 
   // Pozostałe sekcje
@@ -2323,7 +2156,7 @@ function rrRowHTML(w, isBefore = false) {
   return `
 <tr class="${isBefore ? 'before-row' : ''}">
   <td class="center">${w.nrWiersza || ''}</td>
-  <td>${opis}</td>
+  <td class="tekst-xml">${opis}</td>
   <td>${w.klasa || '—'}</td>
   <td class="right">${fmtQty(w.iloscXml)}</td>
   <td class="center">${w.jednostka || ''}</td>
@@ -2335,54 +2168,19 @@ function rrRowHTML(w, isBefore = false) {
 </tr>`;
 }
 
-// Płatność RR. Rozdzielamy rachunki wprost, bo pomylenie ich kierunku to
-// najgroźniejszy błąd w tym dokumencie: przelew idzie do ROLNIKA.
-// Pusty wynik ('') = kolumny „Płatność" nie ma (v1.9.2), jak w FA(3).
+// Płatność RR — pary wspólne z PDF (platnoscRRPary), pusty wynik = kolumny nie ma.
+// Rachunek rolnika i nabywcy z pełnym kompletem pól (do v1.8.7 rachunek nabywcy nie miał
+// SWIFT-u ani opisu; od v1.9.1 stoi zawsze — przełącznik „Wszystkie sekcje" usunięty).
 function renderRRPaymentInfoHTML(pl) {
-  if (!pl) return '';
-
-  let html = '';
-  if (pl.platnoscInna && pl.opisPlatnosci) {
-    html += `<strong>Forma:</strong> ${pl.opisPlatnosci}<br>`;
-  } else if (pl.formaPlatnosciDisplay) {
-    html += `<strong>Forma:</strong> ${pl.formaPlatnosciDisplay}<br>`;
-  }
-
-  // Ten sam komplet pól dla obu rachunków (do v1.8.7 rachunek nabywcy nie miał SWIFT-u
-  // ani opisu). Do v1.9.0 rachunek nabywcy znikał w widoku uproszczonym — przełącznik
-  // „Wszystkie sekcje" usunięty w v1.9.1, rachunek jest daną z XML, więc stoi zawsze.
-  const rachunek = (r, etykieta) => {
-    let h = `<strong>${etykieta}:</strong> <span class="payment-nrb">${formatNRB(r.nrRB)}</span>`;
-    if (r.nazwaBanku) h += ` <small>(${r.nazwaBanku})</small>`;
-    h += '<br>';
-    if (r.swift) h += `<small>SWIFT: ${r.swift}</small><br>`;
-    if (r.opis) h += `<small>${r.opis}</small><br>`;
-    return h;
-  };
-  for (const r of pl.rachunkiRolnika) html += rachunek(r, 'Rachunek rolnika');
-  for (const r of pl.rachunkiNabywcy) html += rachunek(r, 'Rachunek nabywcy');
-
-  if (pl.ipksef) html += `<small>IPKSeF: ${pl.ipksef}</small><br>`;
-  if (pl.linkDoPlatnosci) html += `<small>Link do płatności: ${linkDoPlatnosciHTML(pl.linkDoPlatnosci)}</small><br>`;
-
-  return html;
+  const pary = platnoscRRPary(pl);
+  if (pl && pl.linkDoPlatnosci) pary.push(['Link do płatności', linkDoPlatnosciHTML(pl.linkDoPlatnosci)]);
+  return kvHTML(pary);
 }
 
 // Dowód zapłaty nie jest w VAT RR ozdobnikiem: bez niego nabywca nie zwiększa
 // podatku naliczonego o zryczałtowany zwrot (art. 116 ust. 6 ustawy o VAT).
 function renderRRDokumentyZaplatyHTML(rrData) {
-  if (!rrData.dokumentyZaplaty || rrData.dokumentyZaplaty.length === 0) return '';
-
-  let html = `<div class="additional-info no-break"><h2>Dokumenty zapłaty</h2><div class="info-grid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:3px;">`;
-  for (const d of rrData.dokumentyZaplaty) {
-    html += `<div class="info-item" style="border:1px solid #e0e0e0; padding:2px; background:#fafafa; border-radius:3px; font-size:10px;">
-      <strong>${d.nr}</strong>${d.data ? ` <span style="color:#7f8c8d;">z dnia ${d.data}</span>` : ''}
-    </div>`;
-  }
-  const remaining = rrData.dokumentyZaplaty.length % 3;
-  if (remaining !== 0) for (let i = 0; i < 3 - remaining; i++) html += '<div style="border:none;"></div>';
-  html += '</div></div>';
-  return html;
+  return sekcjaHTML('DOKUMENTY ZAPŁATY', kvHTML(dokumentyZaplatyPary(rrData)));
 }
 
 // Podmiot1K / Podmiot2K w RR zawierają tylko dane identyfikacyjne i adres,
