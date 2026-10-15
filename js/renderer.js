@@ -818,11 +818,16 @@ function vatSummaryHTML(faData) {
   return html;
 }
 
-// Kwota należności wyeksponowana pod tabelą VAT (v1.9.2) — do v1.9.1 najważniejsza liczba
-// faktury była ostatnią komórką tabeli VAT. Etykieta według rodzaju faktury (dokumentacja
-// P_15 w XSD; brzmienie za generatorem rządowym), obok „Do zapłaty" z Rozliczenia, gdy
-// wystawca je podał, i stan płatności. Jedna funkcja dla HTML i PDF; null = brak bloku
-// (jak tabela VAT: bez żadnej niezerowej kwoty w podsumowaniu).
+// Kwota należności przy tabeli VAT (v1.9.2) — do v1.9.1 najważniejsza liczba faktury była
+// ostatnią komórką tabeli VAT. Etykieta P_15 według rodzaju faktury (dokumentacja P_15
+// w XSD; brzmienie za generatorem rządowym). Gdy wystawca podał Rozliczenie, wyróżniona jest
+// kwota „Do zapłaty" (albo „Do rozliczenia"), a nad nią rachunek z XML: należność ogółem,
+// suma obciążeń, suma odliczeń — XSD: DoZaplaty = P_15 + SumaObciazen − SumaOdliczen.
+// Nic nie liczymy, pokazujemy pola z pliku. Zgłoszenie Jakuba (faktura z kaucją): wyróżnione
+// „31,50" z dopiskiem „Do zapłaty: 36,50" nie mówiło, ile zapłacić i skąd różnica.
+// Pod spodem stan płatności. Jedna funkcja dla HTML i PDF; null = brak bloku (jak tabela VAT:
+// bez żadnej niezerowej kwoty w podsumowaniu).
+// Wynik: { wiersze: [{ etykieta, kwota }] — ostatni wyróżniony, stan: [teksty] }.
 function kwotaNaleznosci(faData, platnosc, rozliczenie, forPdf = false) {
   if (!hasVatSummaryData(faData)) return null;
   const etykiety = {
@@ -835,29 +840,41 @@ function kwotaNaleznosci(faData, platnosc, rozliczenie, forPdf = false) {
     KOR_ROZ: t('Korekta kwoty pozostałej do zapłaty')
   };
   const waluta = faData.kodWaluty || 'PLN';
-  const dopiski = [];
-  if (rozliczenie && rozliczenie.doZaplaty) dopiski.push(`${t('Do zapłaty')}: ${formatPrice(rozliczenie.doZaplaty, forPdf)} ${waluta}`);
+  const kwota = (v, znak = '') => `${znak && (parseFloat(v) || 0) > 0 ? znak + ' ' : ''}${formatPrice(parseFloat(v) || 0, forPdf)} ${waluta}`;
+  const wiersze = [{ etykieta: etykiety[faData.rodzaj] || t('Kwota należności ogółem'), kwota: kwota(faData.vatSummary.p15) }];
+  const r = rozliczenie;
+  if (r && (r.doZaplaty || r.doRozliczenia)) {
+    if (r.sumaObciazen) wiersze.push({ etykieta: t('Suma obciążeń'), kwota: kwota(r.sumaObciazen, '+') });
+    if (r.sumaOdliczen) wiersze.push({ etykieta: t('Suma odliczeń'), kwota: kwota(r.sumaOdliczen, '−') });
+    wiersze.push(r.doZaplaty
+      ? { etykieta: t('Do zapłaty'), kwota: kwota(r.doZaplaty) }
+      : { etykieta: t('Do rozliczenia'), kwota: kwota(r.doRozliczenia) });
+  }
+  const stan = [];
   const p = platnosc;
-  if (p && p.zaplacono) dopiski.push(t('Zapłacono {data}', { data: p.dataZaplaty }));
-  else if (p && p.znacznikZaplatyCzesciowej === '2') dopiski.push(t('Zapłacono w całości'));
-  else if (p && p.znacznikZaplatyCzesciowej === '1') dopiski.push(t('Zapłacono w części'));
+  if (p && p.zaplacono) stan.push(t('Zapłacono {data}', { data: p.dataZaplaty }));
+  else if (p && p.znacznikZaplatyCzesciowej === '2') stan.push(t('Zapłacono w całości'));
+  else if (p && p.znacznikZaplatyCzesciowej === '1') stan.push(t('Zapłacono w części'));
   else {
     const termin = p && p.terminy.find(te => te.data);
-    if (termin) dopiski.push(t('Termin płatności {data}', { data: termin.data }));
+    if (termin) stan.push(t('Termin płatności {data}', { data: termin.data }));
   }
-  return {
-    etykieta: etykiety[faData.rodzaj] || t('Kwota należności ogółem'),
-    kwota: `${formatPrice(parseFloat(faData.vatSummary.p15) || 0, forPdf)} ${waluta}`,
-    dopiski
-  };
+  return { wiersze, stan };
 }
 
-function kwotaNaleznosciHTML(faData, platnosc, rozliczenie) {
+// Podsumowanie FA(3): kwota należności po lewej, tabela VAT po prawej (v1.9.2; zgłoszenie
+// Jakuba — bez ramki, obok tabeli, wyrównane do lewej; miejsce obok tabeli było puste).
+function podsumowanieHTML(faData, platnosc, rozliczenie) {
+  const tabela = vatSummaryHTML(faData);
   const k = kwotaNaleznosci(faData, platnosc, rozliczenie);
-  if (!k) return '';
-  return `<div class="kwota-naleznosci no-break"><div class="kwota-etykieta">${k.etykieta}</div>`
-    + `<div class="kwota-wartosc">${k.kwota}</div>`
-    + (k.dopiski.length ? `<div class="kwota-dopiski">${k.dopiski.join(' · ')}</div>` : '') + '</div>';
+  if (!tabela && !k) return '';
+  let kwotaHtml = '';
+  if (k) {
+    kwotaHtml = '<div class="kwota-naleznosci no-break"><div class="kwota-wiersze">'
+      + k.wiersze.map((w, i) => `<div class="kwota-wiersz${i === k.wiersze.length - 1 ? ' kwota-glowna' : ''}"><div>${w.etykieta}</div><div class="right">${w.kwota}</div></div>`).join('')
+      + '</div>' + (k.stan.length ? `<div class="kwota-dopiski">${k.stan.join(' · ')}</div>` : '') + '</div>';
+  }
+  return `<div class="podsumowanie">${kwotaHtml || '<div></div>'}${tabela}</div>`;
 }
 
 // Czy wolno pokazać wiersze RÓŻNICA w korekcie.
@@ -2057,8 +2074,7 @@ function render(xml, fileName, xmlContent) {
   containerContent += renderZamowienieHTML(zamowienieData);
 
   // Podsumowanie i kwota
-  containerContent += vatSummaryHTML(faData);
-  containerContent += kwotaNaleznosciHTML(faData, platnoscData, rozliczenieData);
+  containerContent += podsumowanieHTML(faData, platnoscData, rozliczenieData);   // kwota + tabela VAT
   containerContent += vatHeaderConsistencyCheckHTML(faData);
   containerContent += renderRozliczenieHTML(rozliczenieData);
   containerContent += renderZaliczkaCzesciowaHTML(faData.zaliczkiCzesciowe);

@@ -185,27 +185,34 @@ function pdfOznaczenia(a) {
   };
 }
 
-// Kwota należności pod tabelą VAT (kwotaNaleznosci, wspólne z HTML), tej samej szerokości
-function pdfKwotaNaleznosci(faData, platnosc, rozliczenie, szerokosc) {
+// Podsumowanie — kwota należności po lewej, bez ramki, tabela VAT po prawej, jak w HTML
+// (podsumowanieHTML; treść kwoty wspólna — kwotaNaleznosci). Ostatni wiersz kwoty wyróżniony.
+function pdfPodsumowanie(faData, platnosc, rozliczenie) {
+  const maTabele = hasVatSummaryData(faData);
   const k = kwotaNaleznosci(faData, platnosc, rozliczenie, true);
-  if (!k) return null;
-  const stack = [
-    { text: k.etykieta, fontSize: 8, bold: true, color: '#1a5276', alignment: 'right' },
-    { text: k.kwota, fontSize: 15, bold: true, color: '#1a5276', alignment: 'right', margin: [0, 1, 0, 0], preserveWhiteSpace: true }
-  ];
-  if (k.dopiski.length) stack.push({ text: k.dopiski.join('  ·  '), fontSize: 7.5, color: '#555555', alignment: 'right', margin: [0, 2, 0, 0] });
+  if (!maTabele && !k) return null;
+  const lewa = [];
+  if (k) {
+    lewa.push({
+      table: {
+        widths: ['auto', 'auto'],
+        body: k.wiersze.map((w, i) => {
+          const styl = i === k.wiersze.length - 1 ? { fontSize: 12, bold: true, color: '#1a5276' } : { fontSize: 8, color: '#2c3e50' };
+          return [Object.assign({ text: w.etykieta }, styl), Object.assign({ text: w.kwota, alignment: 'right', preserveWhiteSpace: true }, styl)];
+        })
+      },
+      layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: i => i === 0 ? 14 : 0, paddingTop: () => 1, paddingBottom: () => 1 }
+    });
+    if (k.stan.length) lewa.push({ text: k.stan.join('  ·  '), fontSize: 7.5, color: '#555555', margin: [0, 3, 0, 0] });
+  }
+  // Z kolumną "VAT w PLN" tabela ma pięć kolumn — przy 45% szerokości kolumna z nazwą
+  // kategorii zostałaby ściśnięta do kilku znaków.
   return {
     columns: [
-      { width: '*', text: '' },
-      {
-        width: szerokosc,
-        table: { widths: ['*'], body: [[{ stack }]] },
-        layout: {
-          hLineWidth: () => 1, vLineWidth: () => 1, hLineColor: () => '#1a5276', vLineColor: () => '#1a5276',
-          paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 4, paddingBottom: () => 5
-        }
-      }
+      { width: '*', stack: lewa.length ? lewa : [{ text: '' }], margin: [0, 2, 0, 0] },
+      { width: vatSummaryHasPln(faData) ? '58%' : '45%', stack: maTabele ? [pdfVatSummary(faData)] : [{ text: '' }] }
     ],
+    columnGap: 15,
     unbreakable: true,
     margin: [0, 0, 0, 12]
   };
@@ -1323,22 +1330,10 @@ function generatePdfWithPdfMake(action = 'download') {
     const zamowienieContent = zamowienieData ? pdfRenderZamowienie(zamowienieData) : null;
     if (zamowienieContent) docDefinition.content.push(pdfBox(zamowienieContent, true));
 
-    // Podsumowanie VAT - wyrównane do prawej. Bez danych (brak P_13/P_14, P_15 = 0)
-    // pomijamy — hasVatSummaryData w renderer.js, wspólne źródło prawdy z HTML.
-    // Z kolumną "VAT w PLN" tabela ma pięć kolumn — przy 45% szerokości kolumna
-    // z nazwą kategorii zostałaby ściśnięta do kilku znaków.
-    const szerokoscPodsumowania = vatSummaryHasPln(faData) ? '58%' : '45%';
-    if (hasVatSummaryData(faData)) docDefinition.content.push({
-      columns: [
-        { width: '*', text: '' },
-        { width: szerokoscPodsumowania, stack: [pdfVatSummary(faData)] }
-      ],
-      margin: [0, 0, 0, 6]
-    });
-
-    // Kwota należności pod tabelą VAT (v1.9.2), tej samej szerokości
-    const kwotaBlok = pdfKwotaNaleznosci(faData, platnoscData, rozliczenieData, szerokoscPodsumowania);
-    if (kwotaBlok) docDefinition.content.push(kwotaBlok);
+    // Podsumowanie: kwota należności po lewej, tabela VAT po prawej. Bez danych (brak P_13/P_14,
+    // P_15 = 0) pomijamy — hasVatSummaryData w renderer.js, wspólne źródło prawdy z HTML.
+    const podsumowanie = pdfPodsumowanie(faData, platnoscData, rozliczenieData);
+    if (podsumowanie) docDefinition.content.push(podsumowanie);
 
     // Walidacja spójności nagłówka ΣP_13+ΣP_14 vs P_15 (tylko przy niezgodności)
     const headerCheck = pdfVatHeaderConsistencyCheck(faData);

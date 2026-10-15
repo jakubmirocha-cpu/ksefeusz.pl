@@ -172,24 +172,37 @@
   margin-top: 10px;
 }
 
-/* Kwota należności pod tabelą VAT (v1.9.2) */
-.invoice-container .vat-summary {
-  margin-bottom: 6px;
+/* Podsumowanie (v1.9.2): kwota należności po lewej, bez ramki, tabela VAT po prawej.
+   Ostatni wiersz kwoty (należność albo „Do zapłaty" z Rozliczenia) wyróżniony. */
+.podsumowanie {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 10px;
 }
 
-.kwota-naleznosci {
-  width: 50%;
-  margin: 0 0 10px auto;
-  box-sizing: border-box;
-  text-align: right;
-  padding: 5px 10px 6px;
-  border: 2px solid #1a5276;
-  border-radius: 4px;
+.podsumowanie > :first-child { flex: 1 1 0; min-width: 0; }
+
+.invoice-container .podsumowanie .vat-summary {
+  flex: 0 0 50%;
+  margin: 5px 0 0 auto;
 }
 
-.kwota-etykieta { font-size: 10px; font-weight: 600; color: #1a5276; }
-.kwota-wartosc { font-size: 20px; font-weight: 700; color: #1a5276; }
-.kwota-dopiski { font-size: 10px; color: #555; }
+.kwota-naleznosci { padding-top: 5px; }
+
+.kwota-wiersze {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: 18px;
+  row-gap: 1px;
+  font-size: 11px;
+  color: #2c3e50;
+}
+
+.kwota-wiersz { display: contents; }
+.kwota-glowna > div { font-size: 16px; font-weight: 700; color: #1a5276; padding-top: 3px; }
+.kwota-dopiski { font-size: 10px; color: #555; margin-top: 4px; }
 
 /* RR: „Kwota należności ogółem" wyróżniona w tabeli podsumowania */
 .invoice-container .vat-summary tr.rr-naleznosc th {
