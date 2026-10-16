@@ -160,24 +160,6 @@
   text-align: left;
 }
 
-/* Pasek oznaczeń — adnotacje na „tak" pod nagłówkiem (v1.9.2) */
-.oznaczenia {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 0 10px;
-}
-
-.oznaczenie {
-  font-size: 10px;
-  font-weight: 600;
-  color: #1a5276;
-  background: #eaf2f8;
-  border: 1px solid #aed6f1;
-  border-radius: 3px;
-  padding: 2px 7px;
-}
-
 /* Strony transakcji — bloki podmiotów w kolumnach według roli (v1.9.2) */
 .strony .podmiot + .podmiot {
   margin-top: 10px;
@@ -679,6 +661,12 @@
 .sekcja { margin-top: 10px; font-size: 11px; }
 .sekcja h3 { font-size: 11px; font-weight: 600; color: #2c3e50; margin: 6px 0 2px; }
 .sekcja p { margin: 2px 0; }
+
+/* Adnotacje na „tak" — zwykłe linie na niebiesko, bez ramek i tła (w 1.9.2 i 1.9.3 pasek
+   pod nagłówkiem, każda adnotacja w ramce). Podstawa zwolnienia to tekst z XML — z liniami
+   wystawcy (pre-line), jak w PDF. */
+.adnotacje { color: #1a5276; }
+.adnotacje > div { white-space: pre-line; }
 
 /* Duży ekran (od 1280 px): faktura i boks przelewu powiększone — przy 794 px szerokości pismo
    11 px jest na monitorze drobne. Tylko ekran: wydruk i PDF bez zmian (v1.9.3). */

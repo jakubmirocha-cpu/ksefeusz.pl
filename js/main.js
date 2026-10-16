@@ -170,19 +170,13 @@ function pdfStrony(lewe, prawe) {
   return pdfTwoBox(kolumna(lewe), kolumna(prawe), lewe.length + prawe.length > 2);
 }
 
-// Pasek oznaczeń pod nagłówkiem — adnotacje na „tak" (oznaczeniaFaktury, wspólne z HTML)
-function pdfOznaczenia(a) {
-  const o = oznaczeniaFaktury(a);
+// Sekcja „Adnotacje" — jak w HTML (adnotacjeHTML, lista adnotacjeFaktury): każda adnotacja
+// w osobnej linii, na niebiesko, bez ramki i tła (w 1.9.2 i 1.9.3 pasek pod nagłówkiem
+// w niebieskiej ramce). null = sekcji nie ma.
+function pdfAdnotacje(a) {
+  const o = adnotacjeFaktury(a);
   if (!o.length) return null;
-  return {
-    table: { widths: ['*'], body: [[{ text: o.join('   •   '), bold: true, color: '#1a5276', fontSize: 8, fillColor: '#eaf2f8' }]] },
-    layout: {
-      hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#aed6f1', vLineColor: () => '#aed6f1',
-      paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 3, paddingBottom: () => 3
-    },
-    unbreakable: true,
-    margin: [0, 0, 0, PDF_ODSTEP + 4]
-  };
+  return [pdfSectionHeader(tUpper('Adnotacje')), { stack: o.map(x => ({ text: x, color: '#1a5276', margin: [0, 0, 0, 1] })) }];
 }
 
 // Podsumowanie — tabela VAT, pod nią kwota należności tej samej szerokości, bez ramki, jak
@@ -222,7 +216,7 @@ function pdfPodsumowanie(faData, platnosc, rozliczenie) {
   };
 }
 
-// null = kolumny „Płatność" nie ma (v1.9.2). Od v1.9.3 pary wspólne z HTML (platnoscPary).
+// null = sekcji „Płatność" nie ma (v1.9.2). Od v1.9.3 pary wspólne z HTML (platnoscPary).
 function pdfRenderPaymentInfo(p) {
   const pary = platnoscPary(p, true);
   // Klikalny tylko zwykły adres http(s) — jak w HTML
@@ -341,17 +335,11 @@ function pdfNaglowekMeta(fileName, naglowekData) {
   return { text: ksef.concat(meta), margin: [0, 0, 0, 12] };
 }
 
-// „Dane faktury" — lista wspólna z HTML (daneFakturyWiersze); null = kolumny nie ma.
+// „Dane faktury" — lista wspólna z HTML (daneFakturyWiersze); null = sekcji nie ma.
+// Na całą szerokość, pod „Płatnością" (daneFakturyHTML w renderer.js — dlaczego).
 function pdfDaneFaktury(d) {
-  const w = daneFakturyWiersze(d);
-  if (w.length === 0) return null;
-  return [pdfSectionHeader(tUpper('Dane faktury')), pdfKv(w)];
-}
-
-// Dane faktury i płatność obok siebie; gdy jest tylko jedna, stoi po lewej (jak w HTML).
-function pdfDaneIPlatnosc(dane, platnosc) {
-  if (!dane && !platnosc) return null;
-  return pdfTwoBox(dane || platnosc, dane && platnosc ? platnosc : []);
+  const kv = pdfKv(daneFakturyWiersze(d));
+  return kv ? [pdfSectionHeader(tUpper('Dane faktury')), kv] : null;
 }
 
 // Waluta stoi od v1.9.2 tylko w nagłówku, status sprzedawcy tylko w jego bloku — jak w HTML.
@@ -1060,14 +1048,10 @@ function generatePdfWithPdfMake(action = 'download') {
     });
     docDefinition.content.push(pdfNaglowekMeta(currentFileName, naglowekData));
 
-    // Kolejność sekcji (v1.9.2) — ta sama co w HTML (render() w renderer.js): pasek oznaczeń,
-    // strony transakcji, dane faktury i płatność, pozycje, zamówienie, tabela VAT, kwota,
-    // walidator, rozliczenie, zaliczki częściowe, dodatkowe informacje, warunki transakcji,
-    // nowe środki transportu, załączniki, stopka, weryfikacja.
-
-    // Pasek oznaczeń — adnotacje na „tak" (do v1.9.1 sekcja „Adnotacje" na dole)
-    const oznaczenia = pdfOznaczenia(adnotacjeData);
-    if (oznaczenia) docDefinition.content.push(oznaczenia);
+    // Kolejność sekcji (v1.9.2, po testach 1.9.3) — ta sama co w HTML (render() w renderer.js):
+    // strony transakcji, płatność, dane faktury, pozycje, zamówienie, tabela VAT, kwota,
+    // walidator, rozliczenie, zaliczki częściowe, adnotacje, dodatkowe informacje, warunki
+    // transakcji, nowe środki transportu, załączniki, stopka, weryfikacja.
 
     // Strony transakcji — kolumny według roli (stronyFaHTML w renderer.js): sprzedawca
     // (z danymi sprzed korekty), podmiot upoważniony i Podmiot3 po stronie sprzedawcy po
@@ -1088,12 +1072,12 @@ function generatePdfWithPdfMake(action = 'download') {
     if (p2kBezPary) prawe.push(p2kBezPary);
     docDefinition.content.push(pdfStrony(lewe, prawe));
 
-    // Dane faktury i płatność — numer i daty są w nagłówku; korygowane faktury, korekta
-    // i faktury zaliczkowe w „Dane faktury" (lista wspólna z HTML), każda kolumna tylko z treścią
+    // Płatność zawsze w tym samym miejscu, pod nią dane faktury (korygowane faktury, korekta,
+    // faktury zaliczkowe — numer i daty są w nagłówku); obie na całą szerokość, tylko z treścią
     const platnoscPdf = pdfRenderPaymentInfo(platnoscData);
-    const daneIPlatnosc = pdfDaneIPlatnosc(pdfDaneFaktury(faData),
-      platnoscPdf ? [pdfSectionHeader(tUpper('Płatność')), platnoscPdf] : null);
-    if (daneIPlatnosc) docDefinition.content.push(daneIPlatnosc);
+    if (platnoscPdf) docDefinition.content.push(pdfBox([pdfSectionHeader(tUpper('Płatność')), platnoscPdf]));
+    const daneFakturyPdf = pdfDaneFaktury(faData);
+    if (daneFakturyPdf) docDefinition.content.push(pdfBox(daneFakturyPdf));
 
     // Tabela z wierszami. fontSize: 7 propaguje do komórek bez własnego fontSize
     // — czcionka mniejsza o 1 vs domyślne 8, żeby kolumna "Cena po rabacie" miała miejsce.
@@ -1146,6 +1130,10 @@ function generatePdfWithPdfMake(action = 'download') {
     // Zaliczki częściowe
     const zaliczkiContent = pdfRenderZaliczkaCzesciowa(faData.zaliczkiCzesciowe);
     if (zaliczkiContent) docDefinition.content.push(pdfBox(zaliczkiContent));
+
+    // Adnotacje na „tak" (null = sekcji nie ma)
+    const adnotacje = pdfAdnotacje(adnotacjeData);
+    if (adnotacje) docDefinition.content.push(pdfBox(adnotacje));
 
     // Dodatkowe informacje (może być dzielona na strony)
     const dodatkoweContent = pdfRenderDodatkoweInformacje(faData);   // null = brak sekcji
@@ -1842,7 +1830,7 @@ function pdfRenderRRPodmiotZKorekta(przed, po, tytul) {
   return content;
 }
 
-// null = kolumny „Płatność" nie ma (v1.9.2). Pary wspólne z HTML (platnoscRRPary).
+// null = sekcji „Płatność" nie ma (v1.9.2). Pary wspólne z HTML (platnoscRRPary).
 function pdfRenderRRPaymentInfo(pl) {
   const pary = platnoscRRPary(pl);
   // Klikalny tylko zwykły adres http(s) — jak w HTML
@@ -1949,16 +1937,18 @@ function pdfRRSummary(rrData) {
     { l: 'Kwota należności ogółem', v: rrData.naleznoscOgolem, w: rrData.naleznoscOgolemW, sum: true }
   ];
 
-  // „Kwota należności ogółem" wyróżniona (v1.9.2), jak w HTML — odpowiednik bloku kwoty w FA(3)
+  // „Kwota należności ogółem" wyróżniona (v1.9.2), jak w HTML — odpowiednik bloku kwoty w FA(3).
+  // W korekcie dodatnie różnice z „+" (plusKorekty w renderer.js).
+  const kor = rrData.rodzaj === 'KOR_VAT_RR';
   for (const r of wiersze) {
     const wyr = r.sum ? { bold: true, fontSize: 10, color: '#1a5276' } : {};
     const row = [
       Object.assign({ text: r.l }, wyr),
-      Object.assign({ text: formatPrice(r.v, true), alignment: 'right', preserveWhiteSpace: true }, wyr)
+      Object.assign({ text: plusKorekty(r.v, kor) + formatPrice(r.v, true), alignment: 'right', preserveWhiteSpace: true }, wyr)
     ];
     if (czyKolumnaW) {
       row.push(Object.assign({
-        text: (parseFloat(r.w) || 0) !== 0 ? formatPrice(r.w, true) : '—',
+        text: (parseFloat(r.w) || 0) !== 0 ? plusKorekty(r.w, kor) + formatPrice(r.w, true) : '—',
         alignment: 'right', preserveWhiteSpace: true
       }, wyr));
     }
@@ -2211,12 +2201,12 @@ function generateRRPdfWithPdfMake(action = 'download') {
     });
     docDefinition.content.push(pdfStrony(lewe, prawe));
 
-    // Dane faktury + płatność — jak w FA(3): numer i daty w nagłówku, korygowane faktury
-    // i korekta w „Dane faktury" (daneFakturyWiersze), każda kolumna tylko z treścią
+    // Płatność i dane faktury — jak w FA(3): na całą szerokość, płatność zawsze pod stronami;
+    // korygowane faktury i korekta w „Dane faktury" (daneFakturyWiersze), sekcje tylko z treścią
     const platnoscPdf = pdfRenderRRPaymentInfo(platnoscData);
-    const daneIPlatnosc = pdfDaneIPlatnosc(pdfDaneFaktury(rrData),
-      platnoscPdf ? [pdfSectionHeader('PŁATNOŚĆ')].concat(platnoscPdf) : null);
-    if (daneIPlatnosc) docDefinition.content.push(daneIPlatnosc);
+    if (platnoscPdf) docDefinition.content.push(pdfBox([pdfSectionHeader('PŁATNOŚĆ'), platnoscPdf]));
+    const daneFakturyPdf = pdfDaneFaktury(rrData);
+    if (daneFakturyPdf) docDefinition.content.push(pdfBox(daneFakturyPdf));
 
     // Tabela pozycji — bez wierszy pomijamy całkowicie (jak w HTML)
     if (wierszeArray.length > 0) {

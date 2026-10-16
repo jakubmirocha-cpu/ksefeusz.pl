@@ -162,8 +162,13 @@ function groupCorrectionRows(wierszeArray, priceField = 'cenaNetto') {
 // Prawa część nagłówka: pary [etykieta, wartość]. `d` to faData (FA(3)) albo rrData (RR).
 function naglowekDaty(d) {
   const w = [[t('Data wystawienia'), d.dataWystawienia + (d.miejsceWystawienia ? ', ' + d.miejsceWystawienia : '')]];
-  if (d.dataSprzedazy) w.push([t('Data sprzedaży'), d.dataSprzedazy]);
-  if (d.okresSprzedazy) w.push([t('Okres'), `${d.okresSprzedazy.od} – ${d.okresSprzedazy.do}`]);
+  // P_6 na fakturze zaliczkowej (ZAL, KOR_ZAL) to data otrzymania zapłaty — art. 106b ust. 1
+  // pkt 4, dokumentacja P_6 w XSD; tak podpisuje ją generator rządowy (do testów 1.9.3 zawsze
+  // „Data sprzedaży")
+  const zaliczkowa = d.rodzaj === 'ZAL' || d.rodzaj === 'KOR_ZAL';
+  if (d.dataSprzedazy) w.push([t(zaliczkowa ? 'Data otrzymania zapłaty' : 'Data sprzedaży'), d.dataSprzedazy]);
+  // „Okres sprzedaży" na wzór „Data sprzedaży" (do testów 1.9.3 samo „Okres")
+  if (d.okresSprzedazy) w.push([t('Okres sprzedaży'), `${d.okresSprzedazy.od} – ${d.okresSprzedazy.do}`]);
   if (d.dataNabycia) w.push(['Data nabycia', d.dataNabycia]);   // tylko RR (P_4A) — RR jest po polsku
   if (d.kodWaluty) w.push([t('Waluta'), d.kodWaluty]);
   return w;
@@ -179,16 +184,13 @@ function naglowekMeta(naglowekData) {
 
 // „Dane faktury" od v1.9.2 — tylko to, czego nie ma w nagłówku: korygowane faktury, typ
 // i przyczyna korekty, poprawny numer, faktury zaliczkowe (do v1.9.1 osobna sekcja pod
-// adnotacjami). Pary [etykieta, linie[]]; pusta lista = kolumny nie ma.
+// adnotacjami). Pary [etykieta, linie[]]; pusta lista = sekcji nie ma.
+// Korygowana faktura w jednej linii z numerem KSeF — sekcja ma całą szerokość strony.
 function daneFakturyWiersze(d) {
   const w = [];
   if (d.daneKorygowane && d.daneKorygowane.length > 0) {
-    const linie = [];
-    for (const dk of d.daneKorygowane) {
-      linie.push(`${dk.nr} ${t('z dnia')} ${dk.data}`);
-      if (dk.nrKSeF) linie.push(`KSeF: ${dk.nrKSeF}`);
-      else if (dk.pozaKSeF) linie.push(t('(poza KSeF)'));
-    }
+    const linie = d.daneKorygowane.map(dk => `${dk.nr} ${t('z dnia')} ${dk.data}`
+      + (dk.nrKSeF ? ` · KSeF: ${dk.nrKSeF}` : dk.pozaKSeF ? ` ${t('(poza KSeF)')}` : ''));
     w.push([t('Korygowane faktury'), linie]);
     if (d.typKorekty) w.push([t('Typ korekty'), [d.typKorektyDisplay]]);
   }
@@ -231,18 +233,14 @@ function renderNaglowekHTML(faData, fileName, naglowekData) {
   `;
 }
 
-// Kolumna „Dane faktury" (pusta → '') i para kolumn z „Płatnością". Gdy jest tylko jedna
-// z nich, stoi po lewej, w połowie szerokości — jak w PDF.
+// „Płatność" i „Dane faktury" — sekcje na całą szerokość, jedna pod drugą, zaraz pod stronami
+// transakcji: najpierw płatność (zawsze w tym samym miejscu), potem dane faktury. W 1.9.2
+// i 1.9.3 stały obok siebie w dwóch kolumnach, a płatność bez danych faktury przeskakiwała
+// z prawej na lewą; korygowana faktura z numerem KSeF nie mieściła się w połowie strony
+// (zgłoszenie Jakuba po testach 1.9.3: „powtarzalność w fakturach jest najważniejsza").
+// Pusta lista = sekcji nie ma (''), jak w PDF (pdfDaneFaktury).
 function daneFakturyHTML(d) {
-  const w = daneFakturyWiersze(d);
-  if (w.length === 0) return '';
-  return `<div class="col"><h2>${tUpper('Dane faktury')}</h2>`
-    + kvHTML(w) + '</div>';
-}
-
-function dwieKolumnyHTML(lewa, prawa) {
-  if (!lewa && !prawa) return '';
-  return `<div class="section two-cols">${lewa || prawa}${lewa && prawa ? prawa : '<div class="col"></div>'}</div>`;
+  return sekcjaHTML(tUpper('Dane faktury'), kvHTML(daneFakturyWiersze(d)));
 }
 
 // ============================================================================
@@ -561,7 +559,7 @@ function linkDoPlatnosciHTML(url) {
     : url;
 }
 
-// Pusty wynik ('') = kolumny „Płatność" nie ma (v1.9.2). Od v1.9.3 pary wspólne z PDF.
+// Pusty wynik ('') = sekcji „Płatność" nie ma (v1.9.2). Od v1.9.3 pary wspólne z PDF.
 function renderPaymentInfoHTML(p) {
   const pary = platnoscPary(p);
   if (p && p.linkDoPlatnosci) pary.push([t('Link do płatności'), linkDoPlatnosciHTML(p.linkDoPlatnosci)]);
@@ -809,6 +807,15 @@ function vatSummaryHTML(faData) {
 // Pod spodem stan płatności. Jedna funkcja dla HTML i PDF; null = brak bloku (jak tabela VAT:
 // bez żadnej niezerowej kwoty w podsumowaniu).
 // Wynik: { wiersze: [{ etykieta, kwota }] — ostatni wyróżniony, stan: [teksty] }.
+
+// Kwota w korekcie to różnica względem faktury korygowanej: dodatnia dostaje „+", tak jak ujemna
+// ma „-". Zgłoszenie Jakuba po testach 1.9.3: „Korekta kwoty należności ogółem 369,34 PLN" można
+// było przeczytać jak kwotę po korekcie. FA(3) — kwota pod tabelą VAT, RR — podsumowanie korekty.
+// Tabela VAT FA(3) zostaje bez znaku (kolumny liczb, różnica wynika z tytułu faktury).
+function plusKorekty(v, korekta) {
+  return korekta && (parseFloat(v) || 0) > 0 ? '+' : '';
+}
+
 function kwotaNaleznosci(faData, platnosc, rozliczenie, forPdf = false) {
   if (!hasVatSummaryData(faData)) return null;
   const etykiety = {
@@ -822,7 +829,9 @@ function kwotaNaleznosci(faData, platnosc, rozliczenie, forPdf = false) {
   };
   const waluta = faData.kodWaluty || 'PLN';
   const kwota = (v, znak = '') => `${znak && (parseFloat(v) || 0) > 0 ? znak + ' ' : ''}${formatPrice(parseFloat(v) || 0, forPdf)} ${waluta}`;
-  const wiersze = [{ etykieta: etykiety[faData.rodzaj] || t('Kwota należności ogółem'), kwota: kwota(faData.vatSummary.p15) }];
+  const p15 = faData.vatSummary.p15;
+  const wiersze = [{ etykieta: etykiety[faData.rodzaj] || t('Kwota należności ogółem'),
+    kwota: plusKorekty(p15, String(faData.rodzaj || '').startsWith('KOR')) + kwota(p15) }];
   const r = rozliczenie;
   if (r && (r.doZaplaty || r.doRozliczenia)) {
     if (r.sumaObciazen) wiersze.push({ etykieta: t('Suma obciążeń'), kwota: kwota(r.sumaObciazen, '+') });
@@ -1182,12 +1191,11 @@ function renderWarunkiTransakcjiHTML(w) {
   return sekcjaHTML(tUpper('Warunki transakcji'), tresc);
 }
 
-// Pasek oznaczeń pod nagłówkiem (v1.9.2) — adnotacje na „tak", jedna lista dla HTML i PDF.
-// Do v1.9.1 sekcja „Adnotacje" na dole dokumentu („Metoda kasowa: Tak"); wartości „nie"
-// nie ma od v1.9.1 (zasada „brak nie jest informacją"). Brzmienie ustawowe — wyrazy, które
-// faktura ma zawierać według dokumentacji XSD (P_16, P_17, P_18, P_18A, PMarzy); P_23
-// i rodzaj podstawy zwolnienia za generatorem rządowym (tam „ustawy o pt" — literówka).
-function oznaczeniaFaktury(a) {
+// Adnotacje na „tak" — jedna lista dla HTML i PDF; wartości „nie" nie ma od v1.9.1 (zasada
+// „brak nie jest informacją"). Brzmienie ustawowe (od v1.9.2) — wyrazy, które faktura ma
+// zawierać według dokumentacji XSD (P_16, P_17, P_18, P_18A, PMarzy); P_23 i rodzaj podstawy
+// zwolnienia za generatorem rządowym (tam „ustawy o pt" — literówka).
+function adnotacjeFaktury(a) {
   if (!a) return [];
   const o = [];
   if (a.p16 === "1") o.push(t('Metoda kasowa'));
@@ -1215,10 +1223,15 @@ function oznaczeniaFaktury(a) {
   return o;
 }
 
-function oznaczeniaHTML(a) {
-  const o = oznaczeniaFaktury(a);   // a po escDeep — tekst zwolnienia z XML jest bezpieczny
-  if (!o.length) return '';
-  return `<div class="oznaczenia">${o.map(x => `<span class="oznaczenie">${x}</span>`).join('')}</div>`;
+// Sekcja „Adnotacje" pod kwotami — po rozliczeniu i zaliczkach, przed dodatkowymi informacjami
+// (generator rządowy: pod tabelą VAT). Każda adnotacja w osobnej linii, zwykłym pismem na
+// niebiesko, bez ramek i tła. W 1.9.2 i 1.9.3 stały pod nagłówkiem, każda w niebieskiej ramce —
+// zgłoszenie Jakuba po testach 1.9.3: „mogą być na niebiesko, ale normalnie jak reszta faktury".
+// Do v1.9.1 sekcja na dole w ramkach („Metoda kasowa: Tak"). Pusta lista = sekcji nie ma.
+function adnotacjeHTML(a) {
+  const o = adnotacjeFaktury(a);   // a po escDeep — tekst zwolnienia z XML jest bezpieczny
+  // spacja między liniami — jak w kvHTML: bez niej textContent i skopiowany tekst sklejają linie
+  return sekcjaHTML(tUpper('Adnotacje'), o.length ? `<div class="adnotacje">${o.map(x => `<div>${x}</div>`).join(' ')}</div>` : '');
 }
 
 function renderNoweSrodkiHTML(a) {
@@ -1911,19 +1924,17 @@ function render(xml, fileName, xmlContent) {
   const nipSprzedawcy = p1Raw?.nip;
 
   // ===== BUDOWANIE HTML =====
-  // Kolejność sekcji (v1.9.2) — ta sama w PDF (generatePdfWithPdfMake): nagłówek, pasek
-  // oznaczeń, strony transakcji, dane faktury i płatność, pozycje, zamówienie, tabela VAT,
-  // kwota należności, walidator nagłówka, rozliczenie, zaliczki częściowe, dodatkowe
-  // informacje, warunki transakcji, nowe środki transportu, załączniki, stopka, weryfikacja.
-  // Do v1.9.1 kolejność w HTML i PDF była różna (np. adnotacje, zamówienie).
+  // Kolejność sekcji (v1.9.2, po testach 1.9.3) — ta sama w PDF (generatePdfWithPdfMake):
+  // nagłówek, strony transakcji, płatność, dane faktury, pozycje, zamówienie, tabela VAT,
+  // kwota należności, walidator nagłówka, rozliczenie, zaliczki częściowe, adnotacje,
+  // dodatkowe informacje, warunki transakcji, nowe środki transportu, załączniki, stopka,
+  // weryfikacja. Do v1.9.1 kolejność w HTML i PDF była różna (np. adnotacje, zamówienie).
   let containerContent = renderNaglowekHTML(faData, fileName, naglowekData);
-  containerContent += oznaczeniaHTML(adnotacjeData);
   containerContent += stronyFaHTML(p1Data, faData.podmiot1K, p2Data, p2kData, puData, p3DataArray, p2kPary);
 
-  // Dane faktury i płatność — każda kolumna tylko z treścią
-  const platnoscHtml = renderPaymentInfoHTML(platnoscData);
-  containerContent += dwieKolumnyHTML(daneFakturyHTML(faData),
-    platnoscHtml ? `<div class="col"><h2>${tUpper('Płatność')}</h2>${platnoscHtml}</div>` : '');
+  // Płatność zawsze w tym samym miejscu, pod nią dane faktury — obie na całą szerokość
+  containerContent += sekcjaHTML(tUpper('Płatność'), renderPaymentInfoHTML(platnoscData));
+  containerContent += daneFakturyHTML(faData);
 
   // Pozycje (pusta = brak tabeli) i zamówienie — treść faktury zaliczkowej (ZAL, KOR_ZAL)
   containerContent += tabelaPozycjiHTML(faData, wierszeArray);
@@ -1935,6 +1946,7 @@ function render(xml, fileName, xmlContent) {
   containerContent += vatHeaderConsistencyCheckHTML(faData);
   containerContent += renderRozliczenieHTML(rozliczenieData, !sumyRozliczeniaWKwocie(faData, rozliczenieData));
   containerContent += renderZaliczkaCzesciowaHTML(faData.zaliczkiCzesciowe);
+  containerContent += adnotacjeHTML(adnotacjeData);
 
   // Pozostałe sekcje
   containerContent += renderDodatkoweInformacjeHTML(faData);
@@ -2053,11 +2065,13 @@ function rrSummaryHTML(rrData) {
   if (czyKolumnaW) html += `<th class="right">w PLN</th>`;
   html += `</tr>`;
 
-  // „Kwota należności ogółem" wyróżniona (v1.9.2) — odpowiednik bloku kwoty w FA(3)
+  // „Kwota należności ogółem" wyróżniona (v1.9.2) — odpowiednik bloku kwoty w FA(3).
+  // W korekcie wszystkie trzy kwoty to różnice — dodatnie z „+" (plusKorekty).
+  const kor = rrData.rodzaj === 'KOR_VAT_RR';
   for (const r of wiersze) {
     const tag = r.sum ? 'th' : 'td';
-    html += `<tr${r.sum ? ' class="rr-naleznosc"' : ''}><${tag}>${r.l}</${tag}><${tag} class="right">${formatPrice(r.v)}</${tag}>`;
-    if (czyKolumnaW) html += `<${tag} class="right">${(parseFloat(r.w) || 0) !== 0 ? formatPrice(r.w) : '—'}</${tag}>`;
+    html += `<tr${r.sum ? ' class="rr-naleznosc"' : ''}><${tag}>${r.l}</${tag}><${tag} class="right">${plusKorekty(r.v, kor)}${formatPrice(r.v)}</${tag}>`;
+    if (czyKolumnaW) html += `<${tag} class="right">${(parseFloat(r.w) || 0) !== 0 ? plusKorekty(r.w, kor) + formatPrice(r.w) : '—'}</${tag}>`;
     html += `</tr>`;
   }
   html += `</table>`;
@@ -2175,7 +2189,7 @@ function rrRowHTML(w, isBefore = false) {
 </tr>`;
 }
 
-// Płatność RR — pary wspólne z PDF (platnoscRRPary), pusty wynik = kolumny nie ma.
+// Płatność RR — pary wspólne z PDF (platnoscRRPary), pusty wynik = sekcji nie ma.
 // Rachunek rolnika i nabywcy z pełnym kompletem pól (do v1.8.7 rachunek nabywcy nie miał
 // SWIFT-u ani opisu; od v1.9.1 stoi zawsze — przełącznik „Wszystkie sekcje" usunięty).
 function renderRRPaymentInfoHTML(pl) {
@@ -2294,11 +2308,11 @@ function renderRRDokument(xml, fileName, xmlContent) {
   p3DataArray.forEach(p3 => (podmiot3PoStronieSprzedawcy(p3, true) ? lewe : prawe).push(renderPodmiot3HTML(p3)));
   c += stronyTransakcjiHTML(lewe, prawe);
 
-  // Dane faktury + płatność — jak w FA(3): numer i daty w nagłówku, kolumna tylko z treścią.
-  // NrFaKorygowany to POPRAWNY numer przy korekcie błędnego numeru (daneFakturyWiersze).
-  const platnoscHtml = renderRRPaymentInfoHTML(platnoscData);
-  c += dwieKolumnyHTML(daneFakturyHTML(rrData),
-    platnoscHtml ? `<div class="col"><h2>PŁATNOŚĆ</h2>${platnoscHtml}</div>` : '');
+  // Płatność i dane faktury — jak w FA(3): na całą szerokość, płatność zawsze pod stronami,
+  // sekcja tylko z treścią. NrFaKorygowany to POPRAWNY numer przy korekcie błędnego numeru
+  // (daneFakturyWiersze).
+  c += sekcjaHTML('PŁATNOŚĆ', renderRRPaymentInfoHTML(platnoscData));
+  c += daneFakturyHTML(rrData);
 
   // Tabela pozycji
   let tableRows = '';

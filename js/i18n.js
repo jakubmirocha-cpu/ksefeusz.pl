@@ -159,7 +159,8 @@ I18N.en = {
   'Dane faktury': 'Invoice details',
   'Data wystawienia': 'Date of issue',
   'Data sprzedaży': 'Date of sale',
-  'Okres': 'Period',
+  'Data otrzymania zapłaty': 'Date of receipt of payment',
+  'Okres sprzedaży': 'Sales period',
   'Waluta': 'Currency',
   'Korygowane faktury': 'Corrected invoices',
   'Typ korekty': 'Correction type',
@@ -340,7 +341,7 @@ I18N.en = {
   'Skrzynia': 'Chest',
   'Worek': 'Sack',
 
-  // --- pasek oznaczeń (adnotacje na „tak") i kwota należności (v1.9.2) ---
+  // --- adnotacje na „tak" (brzmienie ustawowe) i kwota należności (v1.9.2) ---
   'Kwota należności ogółem': 'Total amount due',
   'Kwota zapłaty (zaliczki) dokumentowana fakturą': 'Amount of the payment (advance) documented by the invoice',
   'Kwota pozostała do zapłaty': 'Remaining amount to be paid',
@@ -363,6 +364,7 @@ I18N.en = {
   'Inny podmiot': 'Other entity',
 
   // --- adnotacje ---
+  'Adnotacje': 'Annotations',
   'Metoda kasowa': 'Cash accounting',
   'Samofakturowanie': 'Self-billing',
   'Odwrotne obciążenie': 'Reverse charge',
@@ -507,7 +509,8 @@ I18N.de = {
   'Dane faktury': 'Rechnungsdaten',
   'Data wystawienia': 'Ausstellungsdatum',
   'Data sprzedaży': 'Lieferdatum',
-  'Okres': 'Zeitraum',
+  'Data otrzymania zapłaty': 'Datum des Zahlungseingangs',
+  'Okres sprzedaży': 'Leistungszeitraum',
   'Waluta': 'Währung',
   'Korygowane faktury': 'Korrigierte Rechnungen',
   'Typ korekty': 'Korrekturart',
@@ -688,7 +691,7 @@ I18N.de = {
   'Skrzynia': 'Kiste',
   'Worek': 'Sack',
 
-  // --- pasek oznaczeń (adnotacje na „tak") i kwota należności (v1.9.2) ---
+  // --- adnotacje na „tak" (brzmienie ustawowe) i kwota należności (v1.9.2) ---
   'Kwota należności ogółem': 'Gesamtbetrag der Forderung',
   'Kwota zapłaty (zaliczki) dokumentowana fakturą': 'Mit der Rechnung dokumentierter Zahlungsbetrag (Anzahlung)',
   'Kwota pozostała do zapłaty': 'Verbleibender Zahlungsbetrag',
@@ -711,6 +714,7 @@ I18N.de = {
   'Inny podmiot': 'Sonstige Partei',
 
   // --- adnotacje ---
+  'Adnotacje': 'Vermerke',
   'Metoda kasowa': 'Ist-Besteuerung',
   'Samofakturowanie': 'Gutschriftverfahren',
   'Odwrotne obciążenie': 'Reverse-Charge',
@@ -857,7 +861,8 @@ I18N.fr = {
   'Dane faktury': 'Données de la facture',
   'Data wystawienia': 'Date d’émission',
   'Data sprzedaży': 'Date de vente',
-  'Okres': 'Période',
+  'Data otrzymania zapłaty': 'Date de réception du paiement',
+  'Okres sprzedaży': 'Période de vente',
   'Waluta': 'Devise',
   'Korygowane faktury': 'Factures rectifiées',
   'Typ korekty': 'Type de rectification',
@@ -1038,7 +1043,7 @@ I18N.fr = {
   'Skrzynia': 'Caisse',
   'Worek': 'Sac',
 
-  // --- pasek oznaczeń (adnotacje na „tak") i kwota należności (v1.9.2) ---
+  // --- adnotacje na „tak" (brzmienie ustawowe) i kwota należności (v1.9.2) ---
   'Kwota należności ogółem': 'Montant total dû',
   'Kwota zapłaty (zaliczki) dokumentowana fakturą': 'Montant du paiement (acompte) documenté par la facture',
   'Kwota pozostała do zapłaty': 'Montant restant à payer',
@@ -1061,6 +1066,7 @@ I18N.fr = {
   'Inny podmiot': 'Autre partie',
 
   // --- adnotacje ---
+  'Adnotacje': 'Mentions',
   'Metoda kasowa': 'Comptabilité de caisse',
   'Samofakturowanie': 'Autofacturation',
   'Odwrotne obciążenie': 'Autoliquidation',
@@ -1205,7 +1211,8 @@ I18N.uk = {
   'Dane faktury': 'Дані фактури',
   'Data wystawienia': 'Дата виставлення',
   'Data sprzedaży': 'Дата продажу',
-  'Okres': 'Період',
+  'Data otrzymania zapłaty': 'Дата отримання оплати',
+  'Okres sprzedaży': 'Період продажу',
   'Waluta': 'Валюта',
   'Korygowane faktury': 'Скориговані фактури',
   'Typ korekty': 'Тип коригування',
@@ -1386,7 +1393,7 @@ I18N.uk = {
   'Skrzynia': 'Ящик',
   'Worek': 'Мішок',
 
-  // --- pasek oznaczeń (adnotacje na „tak") i kwota należności (v1.9.2) ---
+  // --- adnotacje na „tak" (brzmienie ustawowe) i kwota należności (v1.9.2) ---
   'Kwota należności ogółem': 'Загальна сума до сплати',
   'Kwota zapłaty (zaliczki) dokumentowana fakturą': 'Сума оплати (авансу), підтверджена рахунком-фактурою',
   'Kwota pozostała do zapłaty': 'Залишок до сплати',
@@ -1409,6 +1416,7 @@ I18N.uk = {
   'Inny podmiot': 'Інший суб’єкт',
 
   // --- adnotacje ---
+  'Adnotacje': 'Примітки',
   'Metoda kasowa': 'Касовий метод',
   'Samofakturowanie': 'Самофактурування',
   'Odwrotne obciążenie': 'Зворотне нарахування',
