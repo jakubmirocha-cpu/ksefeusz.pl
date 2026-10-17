@@ -1,4 +1,4 @@
-﻿/* ===== KSeFeusz.pl - style.css - wersja 1.9.3 (2026-10-15) ===== */
+﻿/* ===== KSeFeusz.pl - style.css - wersja 1.9.4 (2026-10-17) ===== */
 
 .upload-area.hidden {
   display: none;
@@ -44,16 +44,25 @@ body {
 }
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+/* Widoczny fokus przy obsłudze klawiaturą (myszą się nie pojawia) */
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible,
+[tabindex]:focus-visible, .upload-area:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Strona główna: nagłówki bez osieroconych słów, akapity bez wiszących spójników */
+#panel-info h1, #panel-info h2, #panel-info h4 { text-wrap: balance; }
+#panel-info p { text-wrap: pretty; }
+#panel-info .section-desc { text-wrap: balance; }
 
 /* --- Panel system --- */
 .panel { display: none; }
 .panel.active { display: block; }
 
 /* --- NAV --- */
+/* Pełne tło zamiast półprzezroczystego z rozmyciem — zwykły pasek */
 .nav {
-  background: rgba(255,255,255,0.92);
-  -webkit-backdrop-filter: saturate(180%) blur(8px);
-  backdrop-filter: saturate(180%) blur(8px);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 50;
   overflow-x: hidden;
@@ -61,7 +70,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .nav-inner {
   max-width: 1240px; margin: 0 auto;
   padding: 0 28px; height: 72px;
-  display: flex; align-items: center; gap: 36px;
+  display: flex; align-items: center; gap: 28px;
 }
 .brand {
   display: flex; align-items: center; gap: 7px;
@@ -80,7 +89,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .nav-links { display: flex; gap: 4px; margin-left: 12px; }
 /* Override old .tab styles for nav-link buttons */
 .nav-link {
-  padding: 8px 16px !important;
+  padding: 8px 13px !important;
   border-radius: 7px !important;
   font-size: 14.5px !important;
   font-weight: 500 !important;
@@ -93,168 +102,82 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   border-radius: 7px !important; bottom: auto !important;
 }
 .nav-link:hover { background: var(--surface-2) !important; color: var(--text) !important; }
-.nav-link.active { color: var(--accent) !important; background: var(--accent-soft) !important; box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
-.nav-link i { font-size: 13px; opacity: 0.75; }
+.nav-link.active { color: var(--accent) !important; background: var(--accent-soft) !important; }
 
-.nav-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.nav-right { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+/* Informacja, nie przycisk — bez pigułki; nie łamie się na dwie linie */
 .nav-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: 999px;
-  font-size: 12px; font-weight: 500;
-  color: var(--success); background: var(--success-soft);
-  border: 1px solid rgba(31,138,92,0.18);
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 13px; font-weight: 500; white-space: nowrap;
+  color: var(--success);
 }
-.nav-pill i { font-size: 8px; }
+.nav-pill i { font-size: 7px; }
 .btn-primary {
   background: var(--brand); color: #fff;
   padding: 9px 18px; border-radius: 8px;
-  font-size: 14.5px; font-weight: 600;
+  font-size: 14.5px; font-weight: 600; white-space: nowrap;
   display: inline-flex; align-items: center; gap: 7px;
-  transition: background 0.12s;
-  box-shadow: 0 1px 0 rgba(255,255,255,0.1) inset, 0 2px 4px rgba(15,30,54,0.15);
+  transition: background 0.12s, transform 0.12s;
 }
 .btn-primary:hover { background: var(--brand-ink); }
+.btn-primary:active { transform: translateY(1px); }
 
 /* --- HERO --- */
+/* Nagłówek w dwóch liniach i jednym kolorze. Bez nadtytułu wersalikami — „Darmowy
+   wizualizator faktur KSeF" otwiera akapit. Prywatność to link, nie drugi przycisk. */
 .hero {
   max-width: 1240px; margin: 0 auto;
-  padding: 80px 24px 56px;
+  padding: 88px 24px 72px;
   display: grid; grid-template-columns: 1.05fr 1.1fr;
   gap: 56px; align-items: center;
 }
-/* Nadtytuł hero — sam tekst, bez pigułki i ikony. Ma nazwać czym jest serwis,
-   zanim czytelnik dojdzie do h1; nie ma być elementem, na który patrzy się
-   pierwszy. Tło + radius 999px + ikona nadawały mu wagę CTA, którym nie jest. */
-.eyebrow {
-  display: block;
-  font-size: 12px; font-weight: 600; color: var(--text-muted);
-  text-transform: uppercase; letter-spacing: 0.08em;
-  margin-bottom: 16px;
-}
 .hero h1 {
-  font-size: 44px; line-height: 1.08; letter-spacing: -0.022em;
-  font-weight: 700; color: var(--brand-ink); margin-bottom: 18px;
+  font-size: 52px; line-height: 1.04; letter-spacing: -0.03em;
+  font-weight: 700; color: var(--brand-ink); margin-bottom: 22px;
 }
-.hero h1 .accent-word { color: var(--accent); }
 .hero-lede {
-  font-size: 17px; color: var(--text-muted); line-height: 1.55;
-  margin-bottom: 28px; max-width: 520px;
+  font-size: 18px; color: var(--text-muted); line-height: 1.55;
+  margin-bottom: 32px; max-width: 540px;
 }
-.hero-ctas { display: flex; gap: 10px; flex-wrap: wrap; }
+.hero-lede strong { color: var(--brand-ink); font-weight: 600; }
+.hero-ctas { display: flex; gap: 12px 26px; flex-wrap: wrap; align-items: center; }
 .btn-hero-primary {
   background: var(--brand); color: #fff;
   padding: 13px 22px; border-radius: 8px; font-size: 15px; font-weight: 600;
   display: inline-flex; align-items: center; gap: 9px;
   transition: background 0.12s, transform 0.12s;
-  box-shadow: 0 1px 0 rgba(255,255,255,0.12) inset, 0 2px 6px rgba(15,30,54,0.15);
   border: none;
 }
 .btn-hero-primary:hover { background: var(--brand-ink); transform: translateY(-1px); }
+.btn-hero-primary:active { transform: translateY(1px); }
 .btn-hero-primary .arrow { transition: transform 0.15s; }
 .btn-hero-primary:hover .arrow { transform: translateX(3px); }
-.btn-hero-secondary {
-  padding: 13px 22px; border-radius: 8px; font-size: 15px; font-weight: 600;
-  color: var(--text); border: 1px solid var(--border-strong);
-  background: var(--surface);
-  display: inline-flex; align-items: center; gap: 9px;
-  transition: background 0.12s, border-color 0.12s;
+.hero-link {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 600; color: var(--success);
+  text-decoration: underline; text-decoration-color: rgba(31,138,92,0.35);
+  text-decoration-thickness: 1.5px; text-underline-offset: 5px;
+  transition: text-decoration-color 0.12s;
 }
-.btn-hero-secondary:hover { background: var(--surface-2); border-color: var(--text-muted); }
-.btn-hero-secondary.privacy {
-  color: var(--success); border-color: rgba(31,138,92,0.4);
-}
-.btn-hero-secondary.privacy:hover { background: var(--success-soft); border-color: var(--success); }
-.btn-hero-secondary.privacy i { color: var(--success); }
+.hero-link:hover { text-decoration-color: var(--success); }
 .trust-row {
-  margin-top: 28px; display: flex; gap: 22px; flex-wrap: wrap;
+  margin-top: 32px; display: flex; gap: 10px 20px; flex-wrap: wrap;
   font-size: 13px; color: var(--text-muted);
 }
 .trust-row span { display: inline-flex; align-items: center; gap: 7px; }
 .trust-row i { color: var(--success); font-size: 12px; }
-.trust-link {
-  display: inline-flex; align-items: center; gap: 7px;
-  color: inherit; text-decoration: none;
-  border-bottom: 1px solid transparent; transition: border-color 0.12s;
-}
-.trust-link:hover { border-bottom-color: var(--text-muted); }
-.hero-privacy-note {
-  margin-top: 20px;
-  display: flex; align-items: center; gap: 14px;
-  background: var(--success-soft); border: 1px solid rgba(31,138,92,0.18);
-  border-radius: 9px; padding: 12px 14px 12px 16px;
-  font-size: 13.5px; color: var(--text-muted);
-}
-.hero-privacy-note .hpn-icon {
-  flex-shrink: 0; width: 34px; height: 34px; border-radius: 8px;
-  background: rgba(31,138,92,0.14); color: var(--success);
-  display: flex; align-items: center; justify-content: center; font-size: 15px;
-}
-.hero-privacy-note .hpn-text { flex: 1; line-height: 1.45; }
-.hero-privacy-note .hpn-btn {
-  flex-shrink: 0;
-  padding: 13px 22px; border-radius: 8px; font-size: 15px; font-weight: 600;
-  color: var(--success); border: 1px solid rgba(31,138,92,0.35);
-  background: var(--surface);
-  display: inline-flex; align-items: center; gap: 8px;
-  text-decoration: none; white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s;
-}
-.hero-privacy-note .hpn-btn:hover { background: #fff; border-color: var(--success); }
 
-/* --- Hero mockup --- */
+/* Zrzut prawdziwej wizualizacji (assets/podglad-faktury.png, próbka korekty) na płaskim
+   polu — bez gradientu, cienia i udawanej belki z nieklikalnymi przyciskami. Kartka
+   wychodzi poza dolną krawędź pola: widać, że faktura ciągnie się dalej. */
 .hero-mockup {
-  position: relative;
-  background: linear-gradient(135deg, #EEF3FA 0%, #E3EBF5 100%);
-  border-radius: 16px; padding: 14px 14px;
-  border: 1px solid var(--border); box-shadow: var(--shadow-lg); overflow: hidden;
-}
-.hero-mockup::before {
-  content: ''; position: absolute; inset: 0;
-  background: radial-gradient(ellipse at 20% 0%, rgba(43,108,176,0.08), transparent 60%);
-  pointer-events: none;
-}
-.mockup-chrome {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 14px; padding: 0 4px;
-}
-.mockup-dots { display: flex; gap: 6px; }
-.mockup-dots span { width: 10px; height: 10px; border-radius: 50%; background: rgba(15,30,54,0.15); }
-.mockup-label { font-size: 11px; color: var(--text-faint); font-weight: 500; }
-.tool-preview {
-  background: #fff; border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(15,30,54,0.08), 0 2px 6px rgba(15,30,54,0.04);
-  overflow: hidden; border: 1px solid var(--border);
-}
-.tool-preview-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; border-bottom: 1px solid var(--border);
-  background: var(--surface-2); gap: 10px; flex-wrap: wrap;
-}
-.tool-preview-file {
-  display: flex; align-items: center; gap: 8px;
-  font-size: 12px; color: var(--text);
-}
-.tool-preview-pill {
-  font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
-  background: var(--success-soft); color: var(--success); letter-spacing: 0.04em;
-}
-.tool-preview-actions { display: flex; gap: 6px; }
-.tool-preview-btn {
-  font-size: 11.5px; font-weight: 500; padding: 5px 9px; border-radius: 5px;
-  background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
-  display: inline-flex; align-items: center; gap: 5px; cursor: default;
-}
-.tool-preview-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.tool-preview-frame-wrap {
-  position: relative; overflow: hidden; background: var(--surface-2);
+  background: #E4EBF4;
+  border-radius: 14px; padding: 32px 32px 0;
+  overflow: hidden;
 }
 .tool-preview-img {
-  width: 100%; display: block;
-}
-.tool-preview-fade {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 70px;
-  background: linear-gradient(to bottom, rgba(255,255,255,0), #fff 90%);
-  pointer-events: none;
+  width: 100%; height: auto; display: block;
+  border-radius: 6px 6px 0 0;
 }
 /* --- Main wrapper --- */
 .main {
@@ -267,16 +190,6 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   border-radius: 12px; overflow: hidden;
   max-width: 820px; margin-left: auto; margin-right: auto;
 }
-.samples-head {
-  padding: 16px 20px; border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-}
-.samples-head h4 {
-  font-size: 14px; font-weight: 600; color: var(--brand-ink);
-  display: flex; align-items: center; gap: 8px;
-}
-.samples-head h4 i { color: var(--text-muted); font-size: 12px; }
-.samples-head p { font-size: 13px; color: var(--text-muted); }
 .sample-row {
   display: grid; grid-template-columns: 40px 1fr auto auto;
   align-items: center; gap: 14px; padding: 14px 20px;
@@ -294,12 +207,13 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .sample-badge.zal { background: var(--success-soft); color: var(--success); }
 .sample-badge.rr  { background: #eef4e6; color: #5b7f2a; }
 .sample-row-info h5 { font-size: 14px; font-weight: 600; margin-bottom: 2px; color: var(--brand-ink); }
-.sample-row-info p { font-size: 12.5px; color: var(--text-muted); }
+.sample-row-info p { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .sample-row-btn {
   padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 500;
   display: inline-flex; align-items: center; gap: 6px; transition: all 0.12s;
   white-space: nowrap;
 }
+.sample-row-btn:active { transform: translateY(1px); }
 .sample-row-btn.ghost {
   color: var(--text-muted); border: 1px solid var(--border); background: var(--surface);
 }
@@ -310,85 +224,40 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .sample-row-btn.primary:hover { background: var(--accent); color: #fff; }
 
 /* --- Page sections (home) --- */
-.page-section { margin-top: 80px; }
-.page-section-sm { margin-top: 48px; }
+.page-section { margin-top: 104px; }
+.page-section-sm { margin-top: 56px; }
 .section-title {
-  font-size: 26px; font-weight: 700; letter-spacing: -0.02em;
-  color: var(--brand-ink); margin-bottom: 8px; text-align: center;
+  font-size: 30px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15;
+  color: var(--brand-ink); margin-bottom: 10px; text-align: center;
 }
 .section-desc {
   font-size: 16px; color: var(--text-muted); text-align: center;
-  margin-bottom: 36px; max-width: 640px; margin-left: auto; margin-right: auto;
+  margin-bottom: 40px; max-width: 640px; margin-left: auto; margin-right: auto;
 }
-/* How it works */
-.how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.how-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; padding: 28px 24px;
-  transition: border-color 0.15s, box-shadow 0.15s;
+
+/* Prywatność — pas tła na całą szerokość okna zamiast trzech kart z ikonami na górze.
+   Tło wychodzi poza kontener cieniem przyciętym clip-path: układ treści się nie zmienia,
+   a strona nie dostaje poziomego przewijania. */
+.privacy-band {
+  margin-top: 96px; padding: 72px 0 76px;
+  background: var(--success-soft);
+  box-shadow: 0 0 0 100vmax var(--success-soft);
+  clip-path: inset(0 -100vmax);
 }
-.how-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
-.how-step {
-  font-size: 12px; font-weight: 600; color: var(--accent);
-  letter-spacing: 0.05em; margin-bottom: 16px;
-  display: flex; align-items: center; gap: 8px;
+.privacy-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
+.privacy-card h4 {
+  font-size: 17px; font-weight: 600; color: var(--brand-ink); margin-bottom: 8px;
+  display: flex; align-items: baseline; gap: 10px;
 }
-.how-step-num {
-  width: 24px; height: 24px; border-radius: 6px;
-  background: var(--accent-soft); color: var(--accent);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 700;
+.privacy-card h4 i { color: var(--success); font-size: 15px; width: 18px; text-align: center; flex-shrink: 0; }
+.privacy-card p { font-size: 15px; color: var(--text); line-height: 1.6; }
+.privacy-card p a {
+  color: var(--success); font-weight: 500;
+  text-decoration: underline; text-decoration-color: rgba(31,138,92,0.35); text-underline-offset: 3px;
 }
-.how-card h4 {
-  font-size: 17px; font-weight: 600; color: var(--brand-ink);
-  margin-bottom: 8px; letter-spacing: -0.01em;
-}
-.how-card p { font-size: 14px; color: var(--text-muted); line-height: 1.55; }
-/* Benefits */
-.benefits-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.benefit-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; padding: 24px; display: flex; gap: 16px;
-}
-.benefit-card-icon {
-  flex-shrink: 0; width: 40px; height: 40px; border-radius: 8px;
-  background: var(--accent-soft); color: var(--accent);
-  display: flex; align-items: center; justify-content: center; font-size: 16px;
-}
-.benefit-card h4 { font-size: 15px; font-weight: 600; color: var(--brand-ink); margin-bottom: 6px; }
-.benefit-card p { font-size: 14px; color: var(--text-muted); line-height: 1.55; margin-bottom: 10px; }
-.benefit-sample {
-  font-family: 'SFMono-Regular', 'Consolas', monospace; font-size: 11.5px;
-  background: var(--surface-2); border-radius: 6px; padding: 8px 10px;
-  color: var(--text); border: 1px solid var(--border); overflow-x: auto; white-space: nowrap;
-}
-.benefit-rows { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.benefit-row {
-  font-family: 'SFMono-Regular', 'Consolas', monospace; font-size: 11px;
-  padding: 5px 8px; border-radius: 5px;
-  display: flex; justify-content: space-between;
-}
-.benefit-row.before { background: var(--warning-soft); color: var(--warning); }
-.benefit-row.after { background: var(--success-soft); color: var(--success); }
-.benefit-row.diff { background: var(--surface-2); color: var(--text); font-style: italic; }
-/* Privacy section */
-.privacy-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.privacy-card {
-  background: var(--surface); border: 1px solid rgba(31,138,92,0.22);
-  border-radius: 12px; padding: 24px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.privacy-card:hover { border-color: rgba(31,138,92,0.45); box-shadow: 0 4px 16px rgba(31,138,92,0.07); }
-.privacy-card-icon {
-  width: 40px; height: 40px; border-radius: 8px;
-  background: var(--success-soft); color: var(--success);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 16px; margin-bottom: 16px;
-}
-.privacy-card h4 { font-size: 15px; font-weight: 600; color: var(--brand-ink); margin-bottom: 8px; }
-.privacy-card p { font-size: 14px; color: var(--text-muted); line-height: 1.6; }
+.privacy-card p a:hover { text-decoration-color: var(--success); }
 .privacy-cta {
-  text-align: center; margin-top: 32px;
+  text-align: center; margin-top: 40px;
 }
 .privacy-cta a {
   display: inline-flex; align-items: center; gap: 8px;
@@ -398,6 +267,72 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .privacy-cta a:hover { border-color: var(--success); }
 .privacy-cta a i { font-size: 12px; }
+
+/* Jak to działa — nagłówek po lewej, kroki po prawej jako zwykła lista numerowana
+   (do v1.9.3 trzy karty z „01 / 02 / 03"). */
+.how-split {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 28px 72px; align-items: start;
+}
+.how-split .section-title,
+.how-split .section-desc { text-align: left; margin-left: 0; margin-right: 0; }
+.how-split .section-desc { margin-bottom: 0; }
+.how-list { list-style: none; counter-reset: krok; padding-top: 6px; }
+.how-list li {
+  counter-increment: krok;
+  display: grid; grid-template-columns: 36px minmax(0, 1fr);
+  padding-bottom: 26px;
+}
+.how-list li:last-child { padding-bottom: 0; }
+.how-list li::before {
+  content: counter(krok) ".";
+  grid-row: 1 / span 2;
+  font-size: 18px; font-weight: 700; line-height: 1.35; color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.how-list h4 {
+  font-size: 18px; font-weight: 600; line-height: 1.35; color: var(--brand-ink);
+  margin-bottom: 6px; letter-spacing: -0.01em;
+}
+.how-list p { font-size: 15px; color: var(--text-muted); line-height: 1.6; max-width: 62ch; }
+
+/* Dla kogo — białe pola na szarym tle, bez ramek; ikona przy nagłówku, nie w kafelku.
+   Przykład na dole każdego pola (margin-top: auto) — w jednym rzędzie stoją równo. */
+.benefits-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.benefit-card {
+  background: var(--surface); border-radius: 12px; padding: 28px;
+  display: flex; flex-direction: column; min-width: 0;
+}
+.benefit-card h4 {
+  font-size: 17px; font-weight: 600; color: var(--brand-ink); margin-bottom: 8px;
+  display: flex; align-items: baseline; gap: 10px;
+}
+.benefit-card h4 i { color: var(--accent); font-size: 15px; width: 18px; text-align: center; flex-shrink: 0; }
+.benefit-card p { font-size: 14.5px; color: var(--text-muted); line-height: 1.6; margin-bottom: 16px; }
+.benefit-sample {
+  margin-top: auto;
+  font-size: 13px; font-variant-numeric: tabular-nums;
+  background: var(--surface-2); border-radius: 6px; padding: 9px 12px;
+  color: var(--text); overflow-x: auto; white-space: nowrap;
+}
+/* Pola wiersza faktury obok siebie — rozdziela je odstęp, nie kropka środkowa (v1.9.4) */
+.benefit-sample.benefit-pola { display: flex; flex-wrap: wrap; gap: 4px 18px; white-space: normal; }
+.benefit-pola span { white-space: nowrap; }
+/* Wiersze korekty w kolorach z wizualizacji (invoice.css): przed — beżowy,
+   po — biały, RÓŻNICA — szare tło i kursywa */
+.benefit-rows {
+  margin-top: auto;
+  border: 1px solid #dfe5ec; border-radius: 6px; overflow: hidden;
+  font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.benefit-row {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 7px 12px; color: var(--text);
+}
+.benefit-row + .benefit-row { border-top: 1px solid #dfe5ec; }
+.benefit-row.before { background: #fef5e7; }
+.benefit-row.diff { background: #f9f9f9; font-style: italic; }
+.benefit-row.diff span:first-child { font-weight: 700; }
 
 /* FAQ */
 .faq-wrap { max-width: 720px; margin: 0 auto; }
@@ -719,8 +654,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .footer-brand p { font-size: 13.5px; color: var(--text-muted); margin-top: 16px; line-height: 1.6; }
 .footer-col h5 {
-  font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;
-  color: var(--text-faint); font-weight: 600; margin-bottom: 14px;
+  font-size: 14px; color: var(--brand-ink); font-weight: 600; margin-bottom: 14px;
 }
 .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 9px; padding: 0; }
 .footer-col li { padding: 0; }
@@ -744,6 +678,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   font-size: 12.5px; color: var(--text-faint);
 }
 .footer-bottom a.footer-source-link { color: inherit; text-decoration: none; }
+/* Autor, studio, wersja, licencja — odstępy zamiast kropek środkowych (v1.9.4) */
+.footer-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
 /* --- Mobile PDF notice banner --- */
 .mobile-pdf-notice {
@@ -831,15 +767,25 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .nav-mobile-cta .btn-primary { width: 100%; justify-content: center; padding: 11px; font-size: 14.5px; }
 
 /* --- Responsive --- */
+/* Pasek: przy węższym oknie najpierw znika „Lokalnie w przeglądarce" (to samo stoi
+   w sekcji powitalnej), potem zwężają się odstępy — przycisk nie może wyjść poza okno */
+@media (max-width: 1199px) {
+  .nav-pill { display: none; }
+}
+@media (max-width: 1100px) {
+  .nav-inner { gap: 20px; }
+  .nav-link { padding: 8px 10px !important; }
+  .hero h1 { font-size: 42px; }
+}
 @media (max-width: 960px) {
   .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 48px; padding-bottom: 40px; }
-  .hero h1 { font-size: 34px; }
-  .how-grid { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 40px; }
+  .how-split { grid-template-columns: 1fr; }
   .benefits-grid { grid-template-columns: 1fr; }
-  .privacy-grid { grid-template-columns: 1fr; }
+  .privacy-grid { grid-template-columns: 1fr; gap: 28px; }
+  .privacy-band { padding: 56px 0 60px; }
   .footer-inner { grid-template-columns: 1fr 1fr; gap: 28px; }
   .nav-links { display: none; }
-  .float-badge-lock { display: none; }
   .hamburger { display: flex; }
   .nav-pill { display: none; }
   .nav-right .btn-primary { display: none; }
@@ -849,8 +795,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   .sample-row .sample-row-btn.ghost { display: none; }
   .filebar { flex-direction: column; align-items: flex-start; }
   .filebar-actions { margin-left: 0; }
-  /* Benefit cards â€” zapobiegaj overflow */
-  .benefit-card > div { min-width: 0; }
+  /* Benefit cards — zapobiegaj overflow */
+  .benefit-card { padding: 22px 20px; }
   .benefit-sample { white-space: normal; word-break: break-word; overflow-x: auto; }
   .benefit-rows { overflow-x: auto; }
   /* Mobile PDF notice widoczna */
@@ -876,10 +822,13 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 @media (max-width: 640px) {
   .footer-inner { grid-template-columns: 1fr; }
-  .hero h1 { font-size: 28px; }
+  .hero h1 { font-size: 31px; }
+  .hero-lede { font-size: 16.5px; }
   .hero { padding: 32px 16px 32px; }
+  .hero-mockup { padding: 18px 18px 0; }
   .main { padding: 28px 16px 72px; }
-  .samples-head { flex-direction: column; align-items: flex-start; }
+  .page-section { margin-top: 80px; }
+  .section-title { font-size: 25px; }
   .nav-inner { padding: 0 16px; }
 }
 
@@ -1232,13 +1181,13 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .upload-pill-btn.upload-pill-btn--ghost { background: #f0f4f8; color: #555; border-color: #ccc; }
 .upload-pill-btn.upload-pill-btn--ghost:hover { background: #e2e8f0; color: #333; }
 
+/* Ostatni pas listy przykładów — tło zamiast osobnej ramki w ramce */
 .samples-upo-promo {
-  display: flex; align-items: center; gap: 16px;
-  padding: 14px 18px;
-  background: #F0FBF4; border: 1px solid #A8E6C0; border-radius: 10px;
-  margin-top: 12px;
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 20px;
+  background: var(--success-soft);
 }
-.samples-upo-icon { font-size: 22px; color: #27AE60; flex-shrink: 0; }
+.samples-upo-icon { width: 40px; text-align: center; font-size: 20px; color: var(--success); flex-shrink: 0; }
 .samples-upo-text { flex: 1; }
 .samples-upo-text h5 { margin: 0 0 3px; font-size: 14px; color: var(--brand-ink); }
 .samples-upo-text p  { margin: 0; font-size: 13px; color: var(--text-muted); }

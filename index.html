@@ -14,16 +14,21 @@
 <meta property="og:url" content="https://ksefeusz.pl/">
 <meta property="og:title" content="KSeFeusz.pl — darmowy wizualizator faktur KSeF: XML do PDF">
 <meta property="og:description" content="Zamień fakturę KSeF (XML) w czytelny PDF gotowy do druku. Darmowy wizualizator faktur ustrukturyzowanych — działa w 100% w przeglądarce, plik nie opuszcza komputera.">
-<meta property="og:image" content="https://ksefeusz.pl/assets/preview.png">
+<meta property="og:image" content="https://ksefeusz.pl/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KSeFeusz.pl: zamień fakturę XML w czytelny PDF. Obok fragment faktury korygującej w wizualizacji.">
+<meta property="og:site_name" content="KSeFeusz.pl">
 <meta property="og:locale" content="pl_PL">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="KSeFeusz.pl — darmowy wizualizator faktur KSeF: XML do PDF">
 <meta name="twitter:description" content="Zamień fakturę KSeF (XML) w czytelny PDF gotowy do druku. Darmowy wizualizator faktur ustrukturyzowanych — działa w 100% w przeglądarce, plik nie opuszcza komputera.">
-<meta name="twitter:image" content="https://ksefeusz.pl/assets/preview.png">
+<meta name="twitter:image" content="https://ksefeusz.pl/assets/og-image.png">
+<meta name="twitter:image:alt" content="KSeFeusz.pl: zamień fakturę XML w czytelny PDF. Obok fragment faktury korygującej w wizualizacji.">
 
 <link rel="stylesheet" href="css/lib/font-awesome.min.css">
-<link rel="stylesheet" href="css/style.css?v=1.9.3">
-<link rel="stylesheet" href="css/invoice.css?v=1.9.3">
+<link rel="stylesheet" href="css/style.css?v=1.9.4">
+<link rel="stylesheet" href="css/invoice.css?v=1.9.4">
 
 
 <!-- Małe biblioteki potrzebne od razu -->
@@ -49,21 +54,11 @@
       <span class="brand-name"><b style="color:#1A3E5F">KSeFeusz</b><b style="color:#2B6CB0">.pl</b></span>
     </a>
     <nav class="nav-links">
-      <button class="tab nav-link active" data-tab="info" data-action="tab" data-arg="info">
-        <i class="fas fa-home"></i> Główna
-      </button>
-      <button class="tab nav-link" data-tab="faktura" data-action="tab" data-arg="faktura">
-        <i class="fas fa-file-invoice"></i> Wizualizator
-      </button>
-      <button class="tab nav-link" data-tab="pdf" data-action="tab" data-arg="pdf">
-        <i class="fas fa-file-pdf"></i> Eksport PDF
-      </button>
-      <button class="tab nav-link" data-tab="batch" data-action="tab" data-arg="batch">
-        <i class="fas fa-layer-group"></i> Wiele faktur
-      </button>
-      <button class="tab nav-link" data-tab="upo" data-action="tab" data-arg="upo">
-        <i class="fas fa-stamp"></i> Wizualizator UPO
-      </button>
+      <button class="tab nav-link active" data-tab="info" data-action="tab" data-arg="info">Główna</button>
+      <button class="tab nav-link" data-tab="faktura" data-action="tab" data-arg="faktura">Wizualizator</button>
+      <button class="tab nav-link" data-tab="pdf" data-action="tab" data-arg="pdf">Eksport PDF</button>
+      <button class="tab nav-link" data-tab="batch" data-action="tab" data-arg="batch">Wiele faktur</button>
+      <button class="tab nav-link" data-tab="upo" data-action="tab" data-arg="upo">Wizualizator UPO</button>
     </nav>
     <div class="nav-right">
       <span class="nav-pill" title="Dane nie opuszczają przeglądarki">
@@ -112,9 +107,8 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="eyebrow">Darmowy wizualizator faktur KSeF</div>
-      <h1>Zamień fakturę XML w <br><span class="accent-word">czytelny PDF</span><br>gotowy do druku i archiwizacji.</h1>
-      <p class="hero-lede">Otwórz plik XML z KSeF — w kilka sekund masz czytelny podgląd i PDF gotowy do druku lub archiwizacji. 100% bezpiecznie, bez wysyłania danych na serwer. Całkowicie za darmo.</p>
+      <h1>Zamień fakturę XML w czytelny PDF</h1>
+      <p class="hero-lede"><strong>Darmowy wizualizator faktur KSeF.</strong> Otwórz plik XML, a w kilka sekund masz czytelny podgląd i PDF gotowy do druku lub archiwizacji. 100% bezpiecznie, bez wysyłania danych na serwer.</p>
       <div class="hero-ctas">
         <button class="btn-hero-primary hero-btn-desktop" data-action="tab" data-arg="faktura">
           <i class="fas fa-upload"></i>
@@ -126,7 +120,7 @@
           Generuj PDF z faktury
           <span class="arrow">→</span>
         </button>
-        <a href="privacy.html" class="btn-hero-secondary privacy">
+        <a href="privacy.html" class="hero-link">
           <i class="fas fa-shield-alt"></i>
           Polityka prywatności
         </a>
@@ -139,24 +133,9 @@
       </div>
     </div>
 
+    <!-- Zrzut prawdziwej wizualizacji (próbka korekty), bez udawanej belki z nieklikalnymi przyciskami -->
     <div class="hero-mockup">
-      <div class="tool-preview">
-        <div class="tool-preview-head">
-          <div class="tool-preview-file">
-            <i class="fas fa-file-code" style="color:var(--accent)"></i>
-            <span>FA3_demo.xml</span>
-            <span class="tool-preview-pill">FA(3)</span>
-          </div>
-          <div class="tool-preview-actions">
-            <span class="tool-preview-btn"><i class="fas fa-print"></i> Drukuj</span>
-            <span class="tool-preview-btn primary"><i class="fas fa-file-pdf"></i> PDF</span>
-          </div>
-        </div>
-        <div class="tool-preview-frame-wrap">
-          <img src="assets/preview.png" alt="Przykładowa faktura KSeF wyrenderowana przez KSeFeusz" class="tool-preview-img">
-          <div class="tool-preview-fade"></div>
-        </div>
-      </div>
+      <img src="assets/podglad-faktury.png" alt="Faktura korygująca KSeF w wizualizacji KSeFeusza: strony transakcji, wiersze przed i po korekcie z różnicą, tabela VAT" class="tool-preview-img" width="1191" height="1010">
     </div>
   </section>
 
@@ -166,14 +145,14 @@
     <!-- Przykłady -->
     <div class="page-section page-section-sm">
       <h2 class="section-title">Wypróbuj zanim wgrasz własną fakturę</h2>
-      <p class="section-desc">Nie masz jeszcze pliku z KSeF? Sprawdź możliwości KSeFeusza na gotowych przykładach — pobierz plik na dysk i zwizualizuj, lub kliknij „Pokaż" aby przejść od razu do wizualizacji.</p>
+      <p class="section-desc">Nie masz jeszcze pliku z KSeF? Sprawdź możliwości KSeFeusza na gotowych przykładach. Pobierz plik na dysk i zwizualizuj go albo kliknij „Pokaż”, aby od razu przejść do wizualizacji.</p>
     </div>
     <div class="samples-block">
       <div class="sample-row">
         <div class="sample-badge vat">VAT</div>
         <div class="sample-row-info">
           <h5>Faktura VAT</h5>
-          <p>FV2026/02/150 · ABC AGD sp. z o.o. · 2 051,00 zł · 3 pozycje</p>
+          <p>FV2026/02/150, ABC AGD sp. z o.o., 2 051,00 zł, 3 pozycje</p>
         </div>
         <a href="samples/FA3_faktura_vat.xml" download class="sample-row-btn ghost"><i class="fas fa-download"></i> Pobierz</a>
         <button class="sample-row-btn primary" data-action="sample" data-arg="FA3_faktura_vat"><i class="fas fa-play"></i> Pokaż</button>
@@ -182,7 +161,7 @@
         <div class="sample-badge kor">KOR</div>
         <div class="sample-row-info">
           <h5>Faktura korygująca</h5>
-          <p>FK2026/03/200 · Korekta do FV2026/02/150 · −200,00 zł</p>
+          <p>FK2026/03/200, korekta do FV2026/02/150, −200,00 zł</p>
         </div>
         <a href="samples/FA3_faktura_korekta.xml" download class="sample-row-btn ghost"><i class="fas fa-download"></i> Pobierz</a>
         <button class="sample-row-btn primary" data-action="sample" data-arg="FA3_faktura_korekta"><i class="fas fa-play"></i> Pokaż</button>
@@ -191,7 +170,7 @@
         <div class="sample-badge zal">ZAL</div>
         <div class="sample-row-info">
           <h5>Faktura zaliczkowa</h5>
-          <p>FZ2026/02/150 · ABC Developex sp. z o.o. · 20 000,00 zł</p>
+          <p>FZ2026/02/150, ABC Developex sp. z o.o., 20 000,00 zł</p>
         </div>
         <a href="samples/FA3_faktura_zaliczkowa.xml" download class="sample-row-btn ghost"><i class="fas fa-download"></i> Pobierz</a>
         <button class="sample-row-btn primary" data-action="sample" data-arg="FA3_faktura_zaliczkowa"><i class="fas fa-play"></i> Pokaż</button>
@@ -200,7 +179,7 @@
         <div class="sample-badge rr">RR</div>
         <div class="sample-row-info">
           <h5>Faktura VAT RR</h5>
-          <p>RR/2026/03/17 · Skup od rolnika ryczałtowego · 19 720,50 zł · zwrot 6,5% i 7%</p>
+          <p>RR/2026/03/17, skup od rolnika ryczałtowego, 19 720,50 zł, zwrot 6,5% i 7%</p>
         </div>
         <a href="samples/FA_RR_przyklad.xml" download class="sample-row-btn ghost"><i class="fas fa-download"></i> Pobierz</a>
         <button class="sample-row-btn primary" data-action="sample" data-arg="FA_RR_przyklad"><i class="fas fa-play"></i> Pokaż</button>
@@ -216,24 +195,21 @@
     </div>
 
     <!-- Bezpieczeństwo i prywatność -->
-    <div class="page-section">
+    <div class="page-section privacy-band">
       <h2 class="section-title">Twoje dane zostają na Twoim komputerze</h2>
-      <p class="section-desc">Nie musisz nam wierzyć na słowo — kod jest otwarty, a polityka prywatności napisana po ludzku.</p>
+      <p class="section-desc">Nie musisz nam wierzyć na słowo. Kod jest otwarty, a polityka prywatności napisana po ludzku.</p>
       <div class="privacy-grid">
         <div class="privacy-card">
-          <div class="privacy-card-icon"><i class="fas fa-laptop"></i></div>
-          <h4>Zero transferu danych</h4>
-          <p>Plik XML jest parsowany bezpośrednio w Twojej przeglądarce. Żaden bajt nie trafia na serwer — ani podczas wizualizacji, ani podczas generowania PDF.</p>
+          <h4><i class="fas fa-laptop"></i> Zero transferu danych</h4>
+          <p>Plik XML jest parsowany bezpośrednio w Twojej przeglądarce. Żaden bajt nie trafia na serwer, ani podczas wizualizacji, ani podczas generowania PDF.</p>
         </div>
         <div class="privacy-card">
-          <div class="privacy-card-icon"><i class="fas fa-eye-slash"></i></div>
-          <h4>Zero śledzenia</h4>
-          <p>Brak analityki, brak ciasteczek, brak logów aktywności. Celowo nie wiemy kto wchodzi na stronę — i tej decyzji nie żałujemy.</p>
+          <h4><i class="fas fa-eye-slash"></i> Zero śledzenia</h4>
+          <p>Brak analityki, brak ciasteczek, brak logów aktywności. Celowo nie wiemy, kto wchodzi na stronę — i tej decyzji nie żałujemy.</p>
         </div>
         <div class="privacy-card">
-          <div class="privacy-card-icon"><i class="fas fa-code"></i></div>
-          <h4>Otwarty kod źródłowy</h4>
-          <p>Projekt działa na licencji AGPL v3 — każdy może sprawdzić co robi każda linia kodu. Żadnych ukrytych wywołań, żadnego „magic" w tle. <a href="https://github.com/jakubmirocha-cpu/ksefeusz.pl" target="_blank" rel="noopener">Kod źródłowy na GitHub <i class="fas fa-external-link-alt"></i></a></p>
+          <h4><i class="fas fa-code"></i> Otwarty kod źródłowy</h4>
+          <p>Projekt działa na licencji AGPL v3, więc każdy może sprawdzić, co robi każda linia kodu. Żadnych ukrytych wywołań, żadnego „magic” w tle. <a href="https://github.com/jakubmirocha-cpu/ksefeusz.pl" target="_blank" rel="noopener">Kod źródłowy na GitHub <i class="fas fa-external-link-alt"></i></a></p>
         </div>
       </div>
       <div class="privacy-cta">
@@ -242,71 +218,56 @@
     </div>
 
     <!-- Jak to działa -->
-    <div class="page-section" id="sekcja-jak">
-      <h2 class="section-title">Trzy kroki do gotowego dokumentu</h2>
-      <p class="section-desc">Wizualizator zrobi wszystko za Ciebie. Żadnych zakładek, konfiguracji, rejestracji.</p>
-      <div class="how-grid">
-        <div class="how-card">
-          <div class="how-step"><span class="how-step-num">01</span></div>
+    <div class="page-section how-split" id="sekcja-jak">
+      <div class="how-intro">
+        <h2 class="section-title">Trzy kroki do gotowego dokumentu</h2>
+        <p class="section-desc">Wizualizator zrobi wszystko za Ciebie. Żadnych zakładek, konfiguracji, rejestracji.</p>
+      </div>
+      <ol class="how-list">
+        <li>
           <h4>Wybierz plik XML</h4>
-          <p>Przeciągnij plik pobrany z KSeF lub kliknij aby wybrać. Obsługa FA(3) i wszystkich typów: VAT, korekta, zaliczka.</p>
-        </div>
-        <div class="how-card">
-          <div class="how-step"><span class="how-step-num">02</span></div>
+          <p>Przeciągnij plik pobrany z KSeF lub kliknij, aby go wybrać. Obsługa FA(3) i wszystkich typów: VAT, korekta, zaliczka.</p>
+        </li>
+        <li>
           <h4>Zobacz czytelny podgląd</h4>
           <p>Faktura renderuje się automatycznie w kompaktowym układzie zoptymalizowanym do codziennej pracy.</p>
-        </div>
-        <div class="how-card">
-          <div class="how-step"><span class="how-step-num">03</span></div>
+        </li>
+        <li>
           <h4>Drukuj lub zapisz PDF</h4>
-          <p>Jednym kliknięciem wygenerujesz profesjonalny PDF gotowy do archiwum lub wydruku A4 — bez znaków wodnych.</p>
-        </div>
-      </div>
+          <p>Jednym kliknięciem wygenerujesz profesjonalny PDF gotowy do archiwum lub wydruku A4, bez znaków wodnych.</p>
+        </li>
+      </ol>
     </div>
 
     <!-- Dla kogo -->
     <div class="page-section">
       <h2 class="section-title">Zaprojektowany do codziennej pracy</h2>
-      <p class="section-desc">Od magazynu po biuro rachunkowe — KSeFeusz rozwiązuje konkretne problemy konkretnych ludzi.</p>
+      <p class="section-desc">KSeFeusz rozwiązuje konkretne problemy konkretnych ludzi, od magazynu po biuro rachunkowe.</p>
       <div class="benefits-grid">
         <div class="benefit-card">
-          <div class="benefit-card-icon"><i class="fas fa-boxes"></i></div>
-          <div>
-            <h4>Dla magazyniera</h4>
-            <p>Wszystko w jednej linii: nazwa towaru, indeks, EAN, ilość, cena. Przyjmując dostawę sprawdzasz zgodność z dokumentem w kilka sekund — bez otwierania dodatkowych systemów.</p>
-            <div class="benefit-sample">XMAS FRIENDS · 11051055956 · 5903997556879 · 3 szt · 41,70 zł</div>
+          <h4><i class="fas fa-boxes"></i> Dla magazyniera</h4>
+          <p>Wszystko w jednej linii: nazwa towaru, indeks, EAN, ilość, cena. Przyjmując dostawę sprawdzasz zgodność z dokumentem w kilka sekund, bez otwierania dodatkowych systemów.</p>
+          <div class="benefit-sample benefit-pola"><span>XMAS FRIENDS</span><span>11051055956</span><span>5903997556879</span><span>3 szt.</span><span>41,70 zł</span></div>
+        </div>
+        <div class="benefit-card">
+          <h4><i class="fas fa-calculator"></i> Dla księgowej</h4>
+          <p>Korekty czytelne od razu: wiersz przed, wiersz po, różnica wyliczana automatycznie. Koniec z ręcznym porównywaniem dwóch linii.</p>
+          <!-- Wiersze w kolorach z prawdziwej faktury (invoice.css: .before-row, .diff-row) -->
+          <div class="benefit-rows">
+            <div class="benefit-row before"><span>Przed korektą</span><span>2 × 100,00 = 200,00 zł</span></div>
+            <div class="benefit-row after"><span>Po korekcie</span><span>3 × 100,00 = 300,00 zł</span></div>
+            <div class="benefit-row diff"><span>RÓŻNICA</span><span>+1 szt (+100,00 zł)</span></div>
           </div>
         </div>
         <div class="benefit-card">
-          <div class="benefit-card-icon"><i class="fas fa-calculator"></i></div>
-          <div>
-            <h4>Dla księgowej</h4>
-            <p>Korekty czytelne od razu: wiersz przed, wiersz po, różnica wyliczana automatycznie. Koniec z ręcznym porównywaniem dwóch linii.</p>
-            <div class="benefit-rows">
-              <div class="benefit-row before"><span>PRZED</span><span>2 × 100,00 = 200,00 zł</span></div>
-              <div class="benefit-row after"><span>PO</span><span>3 × 100,00 = 300,00 zł</span></div>
-              <div class="benefit-row diff"><span>RÓŻNICA</span><span>+1 szt (+100,00 zł)</span></div>
-            </div>
-          </div>
+          <h4><i class="fas fa-user-tie"></i> Dla właściciela firmy</h4>
+          <p>Dostajesz XML z KSeF i chcesz wiedzieć: ile, komu, za co. KSeFeusz daje czytelny podgląd w kilka sekund, bez zakładania konta w portalu i bez czekania na PDF od kontrahenta. Fakturę przelewową możesz opłacić od razu: pod wizualizacją znajdziesz dane do przelewu i kod QR gotowy do zeskanowania.</p>
+          <div class="benefit-sample">Plik XML → czytelna faktura w mniej niż 3 sekundy</div>
         </div>
         <div class="benefit-card">
-          <div class="benefit-card-icon"><i class="fas fa-user-tie"></i></div>
-          <div>
-            <h4>Dla właściciela firmy</h4>
-            <p>Dostajesz XML z KSeF i chcesz wiedzieć: ile, komu, za co. KSeFeusz daje czytelny podgląd w kilka sekund — bez zakładania konta w portalu i bez czekania na PDF od kontrahenta. Fakturę przelewową możesz opłacić od razu — pod wizualizacją znajdziesz dane do przelewu i kod QR gotowy do zeskanowania.</p>
-            <div class="benefit-rows">
-              <div class="benefit-row after"><span>Wczytaj plik XML</span><span>→ czytelna faktura</span></div>
-              <div class="benefit-row diff"><span>Czas do podglądu</span><span>poniżej 3 sekund</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="benefit-card">
-          <div class="benefit-card-icon"><i class="fas fa-briefcase"></i></div>
-          <div>
-            <h4>Dla biura rachunkowego</h4>
-            <p>Dziesiątki klientów, setki faktur miesięcznie. Wrzuć wszystkie pliki XML do zakładki „Wiele faktur" i pobierz wszystkie PDF-y jednym kliknięciem. Dane klientów zostają wyłącznie na Twoim komputerze.</p>
-            <div class="benefit-sample">32 × plik XML → 32 × PDF &nbsp;·&nbsp; 1 kliknięcie</div>
-          </div>
+          <h4><i class="fas fa-briefcase"></i> Dla biura rachunkowego</h4>
+          <p>Dziesiątki klientów, setki faktur miesięcznie. Wrzuć wszystkie pliki XML do zakładki „Wiele faktur” i pobierz wszystkie PDF-y jednym kliknięciem. Dane klientów zostają wyłącznie na Twoim komputerze.</p>
+          <div class="benefit-sample">32 × plik XML → 32 × PDF jednym kliknięciem</div>
         </div>
       </div>
     </div>
@@ -321,21 +282,21 @@
             <span>Czy moje dane są wysyłane na serwer?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">Nie. Cały proces odbywa się w Twojej przeglądarce — plik XML nigdy nie opuszcza urządzenia. KSeFeusz działa w 100% offline po załadowaniu strony. Nie zbieramy żadnych danych, nie używamy ciasteczek, nie mamy analityki.</div>
+          <div class="faq-a">Nie. Cały proces odbywa się w Twojej przeglądarce, a plik XML nigdy nie opuszcza urządzenia. KSeFeusz działa w 100% offline po załadowaniu strony. Nie zbieramy żadnych danych, nie używamy ciasteczek, nie mamy analityki.</div>
         </div>
         <div class="faq-item">
           <button class="faq-q" data-action="faq">
             <span>Jakie formaty faktur KSeF są obsługiwane?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">Obsługujemy schemat FA(3) — aktualny wzór Ministerstwa Finansów — oraz FA_RR(1), czyli faktury VAT RR wystawiane rolnikom ryczałtowym. W FA(3) renderujemy wszystkie typy faktur: VAT, korygujące, zaliczkowe, końcowe, faktury do paragonu; faktury z załącznikami również. Typ dokumentu rozpoznajemy automatycznie po wczytaniu pliku — nie trzeba nic wybierać. Osobna zakładka obsługuje pliki UPO.</div>
+          <div class="faq-a">Obsługujemy aktualny wzór Ministerstwa Finansów, schemat FA(3), oraz FA_RR(1), czyli faktury VAT RR wystawiane rolnikom ryczałtowym. W FA(3) renderujemy wszystkie typy faktur: VAT, korygujące, zaliczkowe, końcowe, faktury do paragonu; faktury z załącznikami również. Typ dokumentu rozpoznajemy automatycznie po wczytaniu pliku. Nie trzeba nic wybierać. Osobna zakładka obsługuje pliki UPO.</div>
         </div>
         <div class="faq-item">
           <button class="faq-q" data-action="faq">
             <span>Czy KSeFeusz obsługuje faktury VAT RR?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">Tak. Faktura VAT RR dokumentuje skup produktów rolnych lub usług rolniczych od rolnika ryczałtowego. W odróżnieniu od zwykłej faktury wystawia ją <strong>nabywca</strong>, a nie sprzedawca — tak nakazuje art. 116 ustawy o VAT. Dlatego opis nagłówków jest zmieniony na następujący: „Sprzedawca (rolnik ryczałtowy)” i „Nabywca (wystawca faktury)”. Zryczałtowany zwrot podatku — w skrócie ZZP, 6,5% albo 7% — pokazujemy osobno przy każdej pozycji. Dane do przelewu prowadzą na rachunek rolnika, bo to on dostaje pieniądze. Faktury VAT RR wizualizujemy tylko po polsku.</div>
+          <div class="faq-a">Tak. Faktura VAT RR dokumentuje skup produktów rolnych lub usług rolniczych od rolnika ryczałtowego. W odróżnieniu od zwykłej faktury wystawia ją <strong>nabywca</strong>, a nie sprzedawca. Tak nakazuje art. 116 ustawy o VAT. Dlatego opis nagłówków jest zmieniony na następujący: „Sprzedawca (rolnik ryczałtowy)” i „Nabywca (wystawca faktury)”. Zryczałtowany zwrot podatku (w skrócie ZZP, 6,5% albo 7%) pokazujemy osobno przy każdej pozycji. Dane do przelewu prowadzą na rachunek rolnika, bo to on dostaje pieniądze. Faktury VAT RR wizualizujemy tylko po polsku.</div>
         </div>
         <div class="faq-item">
           <button class="faq-q" data-action="faq">
@@ -349,14 +310,14 @@
             <span>Czy mogę pokazać fakturę zagranicznemu kontrahentowi?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">Tak. Po wczytaniu faktury wybierz język w belce nad podglądem — do wyboru polski, angielski, niemiecki, francuski i ukraiński. Zmiana działa jednocześnie na podglądzie i na generowanym PDF-ie. Tłumaczeniu podlegają jedynie statyczne elementy szablonu dokumentu (etykiety, nagłówki sekcji, nazwy kolumn). Treść merytoryczna faktury — nazwy towarów i usług, adresy, opisy, przyczyna korekty — pozostaje w języku oryginalnym, bo to dane wystawcy, których wizualizator nie zmienia. Kwoty i daty również zachowują format z pliku XML.</div>
+          <div class="faq-a">Tak. Po wczytaniu faktury wybierz język w belce nad podglądem: polski, angielski, niemiecki, francuski albo ukraiński. Zmiana działa jednocześnie na podglądzie i na generowanym PDF-ie. Tłumaczeniu podlegają jedynie statyczne elementy szablonu dokumentu (etykiety, nagłówki sekcji, nazwy kolumn). Treść merytoryczna faktury (nazwy towarów i usług, adresy, opisy, przyczyna korekty) pozostaje w języku oryginalnym, bo to dane wystawcy, których wizualizator nie zmienia. Kwoty i daty również zachowują format z pliku XML.</div>
         </div>
         <div class="faq-item">
           <button class="faq-q" data-action="faq">
             <span>Czy mogę wizualizować wiele faktur na raz?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">Tak. W zakładce „Wiele faktur" wrzucasz dowolną liczbę plików XML i generujesz wszystkie PDF-y jednym kliknięciem — także tutaj nic nie jest wysyłane na zewnątrz.</div>
+          <div class="faq-a">Tak. W zakładce „Wiele faktur” wrzucasz dowolną liczbę plików XML i generujesz wszystkie PDF-y jednym kliknięciem. Także tutaj nic nie jest wysyłane na zewnątrz.</div>
         </div>
         <div class="faq-item">
           <button class="faq-q" data-action="faq">
@@ -377,14 +338,14 @@
             <span>W jakich przeglądarkach to działa?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">We wszystkich nowoczesnych przeglądarkach: Chrome, Firefox, Edge, Safari, Opera. Zalecamy aktualną wersję. Nie działamy na Internet Explorer — ale jeśli nadal z niego korzystasz, mamy nadzieję, że to przejściowy stan.</div>
+          <div class="faq-a">We wszystkich nowoczesnych przeglądarkach: Chrome, Firefox, Edge, Safari, Opera. Zalecamy aktualną wersję. Nie działamy na Internet Explorerze, ale jeśli nadal z niego korzystasz, mamy nadzieję, że to przejściowy stan.</div>
         </div>
         <div class="faq-item">
           <button class="faq-q" data-action="faq">
             <span>Czy mogę od razu zapłacić fakturę po jej wczytaniu?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">Tak. Dla faktur przelewowych pod wizualizacją pojawia się przycisk <strong>„Pokaż dane do przelewu"</strong>. Po kliknięciu rozwijają się gotowe dane: odbiorca, adres, NIP, numer rachunku, kwota i tytuł — każde pole z przyciskiem „Kopiuj". Obok wyświetla się kod QR zgodny ze standardem ZBP, który większość aplikacji bankowych odczytuje bezpośrednio (wystarczy zeskanować telefon).<br><br>Pod numerem rachunku znajdziesz też przycisk <strong>„Sprawdź białą listę"</strong> — weryfikuje on w czasie rzeczywistym, czy konto widnieje w rejestrze czynnych podatników VAT Ministerstwa Finansów. To szczególnie ważne przy płatnościach powyżej 15 000 zł: przelew na konto spoza białej listy może pozbawić Cię prawa do odliczenia VAT. Sekcja nie pojawi się gdy faktura jest już oznaczona jako opłacona lub kwota jest ujemna (korekty).</div>
+          <div class="faq-a">Tak. Dla faktur przelewowych pod wizualizacją pojawia się przycisk <strong>„Pokaż dane do przelewu”</strong>. Po kliknięciu rozwijają się gotowe dane: odbiorca, adres, NIP, numer rachunku, kwota i tytuł, każde pole z przyciskiem „Kopiuj”. Obok wyświetla się kod QR zgodny ze standardem ZBP, który większość aplikacji bankowych odczytuje bezpośrednio (wystarczy zeskanować telefon).<br><br>Pod numerem rachunku znajdziesz też przycisk <strong>„Sprawdź białą listę”</strong>, który w czasie rzeczywistym weryfikuje, czy konto widnieje w rejestrze czynnych podatników VAT Ministerstwa Finansów. To szczególnie ważne przy płatnościach powyżej 15 000 zł: przelew na konto spoza białej listy może pozbawić Cię prawa do odliczenia VAT. Sekcja nie pojawi się, gdy faktura jest już oznaczona jako opłacona lub kwota jest ujemna (korekty).</div>
         </div>
         <div class="faq-item">
           <button class="faq-q" data-action="faq">
@@ -398,7 +359,7 @@
             <span>Czy KSeFeusz obsługuje pliki UPO?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">Tak. W zakładce „Wizualizator UPO" wczytasz plik XML z Urzędowym Potwierdzeniem Odbioru z systemu KSeF. Zobaczysz czytelny podgląd z listą potwierdzonych faktur — numerami KSeF, hashami i datami przesłania — oraz wygenerujesz PDF. Działa lokalnie w przeglądarce, bez wysyłania pliku na serwer.</div>
+          <div class="faq-a">Tak. W zakładce „Wizualizator UPO” wczytasz plik XML z Urzędowym Potwierdzeniem Odbioru z systemu KSeF. Zobaczysz czytelny podgląd z listą potwierdzonych faktur (numery KSeF, hashe, daty przesłania) oraz wygenerujesz PDF. Działa lokalnie w przeglądarce, bez wysyłania pliku na serwer.</div>
         </div>
       </div>
     </div>
@@ -524,7 +485,7 @@
           </span>
           Szybki eksport PDF
         </div>
-        <div class="work-subtitle">Wczytaj plik XML — PDF pobierze się automatycznie, bez pośredniego podglądu · Idealny gdy nie potrzebujesz wizualizacji</div>
+        <div class="work-subtitle">Wczytaj plik XML — PDF pobierze się automatycznie, bez pośredniego podglądu. Idealny, gdy nie potrzebujesz wizualizacji.</div>
       </div>
     </div>
     <!-- Język MUSI być wybrany przed wskazaniem pliku — PDF pobiera się natychmiast,
@@ -729,7 +690,7 @@
         </div>
         <span class="brand-name"><b style="color:#1A3E5F">KSeFeusz</b><b style="color:#2B6CB0">.pl</b></span>
       </div>
-      <p>Zamień fakturę KSeF (XML) w czytelny PDF gotowy do druku. Darmowy wizualizator faktur ustrukturyzowanych — działa w 100% w przeglądarce, plik nie opuszcza komputera.</p>
+      <p>Zamień fakturę KSeF (XML) w czytelny PDF gotowy do druku. Darmowy wizualizator faktur ustrukturyzowanych. Działa w 100% w przeglądarce, plik nie opuszcza komputera.</p>
     </div>
     <div class="footer-col">
       <h5>Produkt</h5>
@@ -758,7 +719,7 @@
     </div>
   </div>
   <div class="footer-bottom">
-    <div>© 2026 Jakub Mirocha · <a href="https://vespero-studio.pl" target="_blank" rel="noopener" style="color:inherit;opacity:0.8;">Vespero Studio</a> · KSeFeusz.pl · v<span id="footerVersion"></span> · <a href="LICENSE" target="_blank" rel="noopener" style="color:inherit;opacity:0.8;">AGPL v3</a></div>
+    <div class="footer-meta"><span>© 2026 Jakub Mirocha</span><a href="https://vespero-studio.pl" target="_blank" rel="noopener" style="color:inherit;opacity:0.8;">Vespero Studio</a><span>KSeFeusz.pl v<span id="footerVersion"></span></span><a href="LICENSE" target="_blank" rel="noopener" style="color:inherit;opacity:0.8;">AGPL v3</a></div>
     <div style="display:flex;gap:18px;">
       <span><i class="fas fa-shield-alt" style="color:var(--success);"></i> Bez ciasteczek</span>
       <a href="https://github.com/jakubmirocha-cpu/ksefeusz.pl" target="_blank" rel="noopener" class="footer-source-link"><i class="fab fa-github"></i> Open source</a>
@@ -792,14 +753,14 @@
 
 <!-- Nasze skrypty -->
 <!-- i18n.js PRZED core.js — core/renderer/main wołają t() ze słownika -->
-<script src="js/i18n.js?v=1.9.3"></script>
-<script src="js/core.js?v=1.9.3"></script>
-<script src="js/utils.js?v=1.9.3"></script>
-<script src="js/renderer.js?v=1.9.3"></script>
-<script src="js/main.js?v=1.9.3"></script>
-<script src="js/upo.js?v=1.9.3"></script>
+<script src="js/i18n.js?v=1.9.4"></script>
+<script src="js/core.js?v=1.9.4"></script>
+<script src="js/utils.js?v=1.9.4"></script>
+<script src="js/renderer.js?v=1.9.4"></script>
+<script src="js/main.js?v=1.9.4"></script>
+<script src="js/upo.js?v=1.9.4"></script>
 <!-- ui.js NA KOŃCU — obsługa przycisków strony; woła funkcje ze wszystkich plików wyżej -->
-<script src="js/ui.js?v=1.9.3"></script>
+<script src="js/ui.js?v=1.9.4"></script>
 
 </body>
 </html>
