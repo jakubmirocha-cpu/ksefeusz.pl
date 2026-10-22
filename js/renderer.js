@@ -1,5 +1,5 @@
 // ============================================================================
-// renderer.js - wersja 1.9.4 (renderowanie HTML faktury)
+// renderer.js - wersja 1.9.5 (renderowanie HTML faktury)
 // ============================================================================
 // Zakładamy, że core.js i utils.js są załadowane przed renderer.js
 
@@ -152,16 +152,21 @@ function groupCorrectionRows(wierszeArray, priceField = 'cenaNetto') {
 // ============================================================================
 
 // ============================================================================
-// NAGŁÓWEK I „DANE FAKTURY" — treść wspólna dla HTML i PDF, FA(3) i RR (v1.9.2)
+// NAGŁÓWEK I „DANE FAKTURY" — treść wspólna dla HTML i PDF, FA(3) i RR
 // ============================================================================
-// Od v1.9.2 nagłówek HTML ma układ PDF-a: rodzaj i numer po lewej, daty i waluta po
-// prawej, pod linią numer KSeF czytelnym krojem (księgowi go przepisują), a system
-// i data wytworzenia drobnym drukiem. Numer faktury stoi raz — do v1.9.1 także
-// w „Dane faktury" (w PDF trzy razy), a waluta jeszcze w „Dodatkowych informacjach".
+// Nagłówek (v1.9.2): rodzaj i numer, pod linią numer KSeF czytelnym krojem (księgowi go
+// przepisują), a system i data wytworzenia drobnym drukiem. Numer faktury stoi raz — do
+// v1.9.1 także w „Dane faktury" (w PDF trzy razy).
+// Od v1.9.5 daty i waluta znów w „Dane faktury", obok „Płatności" (prośba firmy, która
+// korzysta z KSeFeusza: „wszystko pod ręką"). W 1.9.2–1.9.4 stały w prawej części
+// nagłówka, a „Dane faktury" miały tylko korektę i faktury zaliczkowe. W rogu nagłówka
+// została data wystawienia z miejscem (dataWystawieniaPara) — świadomie dwa razy.
 
-// Prawa część nagłówka: pary [etykieta, wartość]. `d` to faData (FA(3)) albo rrData (RR).
-function naglowekDaty(d) {
-  const w = [[t('Data wystawienia'), d.dataWystawienia + (d.miejsceWystawienia ? ', ' + d.miejsceWystawienia : '')]];
+// „Dane faktury": pary [etykieta, wartość]. `d` to faData (FA(3)) albo rrData (RR).
+// Data wystawienia jest w obu schematach wymagana, więc sekcja jest zawsze — a „Płatność"
+// obok niej zawsze w prawej kolumnie (danePlatnoscHTML).
+function daneFakturyWiersze(d) {
+  const w = [dataWystawieniaPara(d)];
   // P_6 na fakturze zaliczkowej (ZAL, KOR_ZAL) to data otrzymania zapłaty — art. 106b ust. 1
   // pkt 4, dokumentacja P_6 w XSD; tak podpisuje ją generator rządowy (do testów 1.9.3 zawsze
   // „Data sprzedaży")
@@ -182,11 +187,11 @@ function naglowekMeta(naglowekData) {
   return m;
 }
 
-// „Dane faktury" od v1.9.2 — tylko to, czego nie ma w nagłówku: korygowane faktury, typ
-// i przyczyna korekty, poprawny numer, faktury zaliczkowe (do v1.9.1 osobna sekcja pod
-// adnotacjami). Pary [etykieta, linie[]]; pusta lista = sekcji nie ma.
-// Korygowana faktura w jednej linii z numerem KSeF — sekcja ma całą szerokość strony.
-function daneFakturyWiersze(d) {
+// „Dane faktury korygowanej" (v1.9.5; nazwa i zakres jak w generatorze rządowym): korygowane
+// faktury, typ i przyczyna korekty, poprawny numer. Na całą szerokość pod „Danymi faktury"
+// i „Płatnością" — korygowana faktura w jednej linii z numerem KSeF nie mieści się w połowie
+// strony. Pary [etykieta, linie[]]; pusta lista = sekcji nie ma.
+function daneKorygowanejWiersze(d) {
   const w = [];
   if (d.daneKorygowane && d.daneKorygowane.length > 0) {
     const linie = d.daneKorygowane.map(dk => `${dk.nr} ${t('z dnia')} ${dk.data}`
@@ -199,26 +204,33 @@ function daneFakturyWiersze(d) {
   // jest całą jej treścią, więc stoi niezależnie od listy korygowanych faktur.
   if (d.nrFaKorygowany) w.push([t('Poprawny numer faktury korygowanej'), [d.nrFaKorygowany]]);
   if (d.przyczynaKorekty) w.push([t('Przyczyna korekty'), [d.przyczynaKorekty]]);
-  if (d.fakturyZaliczkowe && d.fakturyZaliczkowe.length > 0) {
-    const linie = d.fakturyZaliczkowe.map(fz => fz.nrKSeF ? `KSeF: ${fz.nrKSeF}`
-      : fz.nrPoza ? `${t('poza KSeF')}: ${fz.nrPoza}`
-      : fz.znacznik ? t('(wystawiona poza KSeF)') : '').filter(Boolean);
-    if (linie.length) w.push([t('Faktury zaliczkowe'), linie]);
-  }
   return w;
+}
+
+// Faktury zaliczkowe (ROZ, ostatnia ZAL i ich korekty) — linia na fakturę, z numerem KSeF,
+// więc też na całą szerokość. Do v1.9.4 para w „Danych faktury", do v1.9.1 sekcja pod adnotacjami.
+function fakturyZaliczkoweLinie(d) {
+  return (d.fakturyZaliczkowe || []).map(fz => fz.nrKSeF ? `KSeF: ${fz.nrKSeF}`
+    : fz.nrPoza ? `${t('poza KSeF')}: ${fz.nrPoza}`
+    : fz.znacznik ? t('(wystawiona poza KSeF)') : '').filter(Boolean);
+}
+
+// Data wystawienia z miejscem — w „Danych faktury" i w prawym górnym rogu nagłówka. Po testach
+// 1.9.5 Jakub: w rogu „wyglądało to spoko, a to, że jest drugi raz poniżej, nie ma znaczenia"
+// (w 1.9.2–1.9.4 stały tam wszystkie daty i waluta; sprzedaż i waluta zostają w „Danych faktury").
+function dataWystawieniaPara(d) {
+  return [t('Data wystawienia'), d.dataWystawienia + (d.miejsceWystawienia ? ', ' + d.miejsceWystawienia : '')];
 }
 
 function renderNaglowekHTML(faData, fileName, naglowekData) {
   const nrF = faData.nrFaktury;
+  const [eWyst, wWyst] = dataWystawieniaPara(faData);
   const nr = numerKSeFZPliku(fileName);   // numer z nazwy pliku albo wpisany — tylko [0-9A-F-]
   const ksef = !nr.numer
     ? nr.tekst
     : `${t('Nr KSeF')}: <strong>${nr.numer}</strong>` + (nr.poprawny ? ''
       : ` <span style="color:#e74c3c" title="${t('Suma kontrolna CRC-8 jest nieprawidłowa — numer może być uszkodzony')}">⚠ ${t('błędna suma kontrolna')}</span>`);
   const meta = naglowekMeta(naglowekData);
-  // waluta drobniej, jak w PDF
-  const datyHtml = naglowekDaty(faData)
-    .map(([e, v]) => `<div${e === t('Waluta') ? ' class="naglowek-waluta"' : ''}>${e}: ${v}</div>`).join('');
 
   return `
     <header>
@@ -227,20 +239,34 @@ function renderNaglowekHTML(faData, fileName, naglowekData) {
         <h1>${nrF || t('(brak numeru)')}</h1>
         <div class="naglowek-podtytul">${t('Wizualizacja faktury ustrukturyzowanej XML')}</div>
       </div>
-      <div class="naglowek-daty">${datyHtml}</div>
+      <div class="naglowek-daty">${eWyst}: ${wWyst}</div>
     </header>
     <div class="naglowek-meta"><span class="naglowek-ksef">${ksef}</span>${meta.map(m => `<span> · ${m}</span>`).join('')}</div>
   `;
 }
 
-// „Płatność" i „Dane faktury" — sekcje na całą szerokość, jedna pod drugą, zaraz pod stronami
-// transakcji: najpierw płatność (zawsze w tym samym miejscu), potem dane faktury. W 1.9.2
-// i 1.9.3 stały obok siebie w dwóch kolumnach, a płatność bez danych faktury przeskakiwała
-// z prawej na lewą; korygowana faktura z numerem KSeF nie mieściła się w połowie strony
-// (zgłoszenie Jakuba po testach 1.9.3: „powtarzalność w fakturach jest najważniejsza").
-// Pusta lista = sekcji nie ma (''), jak w PDF (pdfDaneFaktury).
-function daneFakturyHTML(d) {
-  return sekcjaHTML(tUpper('Dane faktury'), kvHTML(daneFakturyWiersze(d)));
+// „Dane faktury" po lewej, „Płatność" po prawej — zaraz pod stronami transakcji, kolumny
+// w linii ze sprzedawcą i nabywcą (v1.9.5, jak do v1.9.1). „Dane faktury" są zawsze, więc
+// „Płatność" stoi zawsze po prawej; bez danych o płatności prawa kolumna zostaje pusta.
+// W 1.9.2 „Dane faktury" bywały puste i płatność przeskakiwała z prawej na lewą — stąd
+// w 1.9.3 obie sekcje na całą szerokość, jedna pod drugą.
+// platnoscHtml — treść „Płatności" (renderPaymentInfoHTML / renderRRPaymentInfoHTML), '' gdy brak.
+function danePlatnoscHTML(d, platnoscHtml) {
+  return `<div class="section two-cols dane-platnosc">`
+    + `<div class="col"><h2>${tUpper('Dane faktury')}</h2>${kvHTML(daneFakturyWiersze(d))}</div>`
+    + `<div class="col">${platnoscHtml ? `<h2>${tUpper('Płatność')}</h2>${platnoscHtml}` : ''}</div>`
+    + `</div>`;
+}
+
+// Korekta i faktury zaliczkowe — sekcje na całą szerokość pod „Danymi faktury" i „Płatnością";
+// pusta lista = sekcji nie ma (''), jak w PDF (pdfDaneKorygowanej, pdfFakturyZaliczkowe).
+function daneKorygowanejHTML(d) {
+  return sekcjaHTML(tUpper('Dane faktury korygowanej'), kvHTML(daneKorygowanejWiersze(d)));
+}
+
+function fakturyZaliczkoweHTML(d) {
+  const linie = fakturyZaliczkoweLinie(d);
+  return sekcjaHTML(tUpper('Faktury zaliczkowe'), linie.map(l => `<div>${l}</div>`).join(''));
 }
 
 // ============================================================================
@@ -278,31 +304,56 @@ function stronyTransakcjiHTML(lewe, prawe) {
   return `<div class="section two-cols strony"><div class="col">${lewe.join('')}</div><div class="col">${prawe.join('')}</div></div>`;
 }
 
+// Blok podmiotu od v1.9.5 — układ jak na fakturach z innych systemów (zgłoszenie Jakuba):
+// nazwa, adres w liniach (ulica i numer, kod i miejscowość), identyfikator podatkowy (NIP,
+// VAT UE, identyfikator zagraniczny), dane kontaktowe, a pod nimi reszta — adres
+// korespondencyjny i dane dodatkowe w siatce. Do v1.9.4 NIP stał nad adresem, adres
+// w jednej linii, a kontakt na samym dole. Ta sama kolejność w PDF (pdfRenderPodmiot),
+// w Podmiot3 i w podmiocie upoważnionym.
+
+// Nazwa, adres w liniach i identyfikator podatkowy — początek każdego bloku podmiotu.
+// Identyfikator pogrubiony, z odstępem pod spodem (.podmiot-nip), żeby nie zlewał się
+// z kontaktem i resztą (zgłoszenie Jakuba z testów 1.9.5) — tak samo w PDF (pdfPodmiotGora).
+function podmiotGoraHTML(p) {
+  let html = '';
+  if (p.nazwa) html += `<div><strong>${p.nazwa}</strong></div>`;
+  html += adresLinie(p.adres).map(l => `<div>${l}</div>`).join('');
+  const ident = identyfikatoryPodmiotu(p, nipHtml);
+  if (p.brakID) ident.push(`<em>${t('bez identyfikatora podatkowego')}</em>`);
+  if (ident.length) html += `<div class="podmiot-nip">${ident.map(i => `<div>${i}</div>`).join('')}</div>`;
+  return html;
+}
+
+// Identyfikator podatkowy podmiotu jako linie tekstu: NIP (z prefiksem), VAT UE, identyfikator
+// zagraniczny — wspólne dla HTML i PDF. nip — formatowanie numeru NIP (w HTML nipHtml z ⚠).
+function identyfikatoryPodmiotu(p, nip = v => v) {
+  const w = [];
+  if (p.nip) w.push(`NIP: ${p.prefiks ? p.prefiks + ' ' : ''}${nip(p.nip)}`);
+  if (p.kodUE && p.nrVatUE) w.push(`${t('VAT UE')}: ${p.kodUE} ${p.nrVatUE}`);
+  if (p.kodKrajuId && p.nrID) w.push(`${t('ID zagraniczny')}: ${p.kodKrajuId} ${p.nrID}`);
+  return w;
+}
+
+// Dane kontaktowe — pod identyfikatorem podatkowym.
+function podmiotKontaktHTML(kontakty) {
+  let html = '';
+  for (const kontakt of (kontakty || [])) {
+    const linie = [];
+    if (kontakt.emaile.length > 0) linie.push(`<span><i class="fas fa-envelope"></i> ${kontakt.emaile.join(', ')}</span>`);
+    if (kontakt.telefony.length > 0) linie.push(`<span><i class="fas fa-phone"></i> ${kontakt.telefony.join(', ')}</span>`);
+    if (linie.length > 0) html += `<div class="podmiot-kontakt">${linie.join('')}</div>`;
+  }
+  return html;
+}
+
+function podmiotAdresKorespHTML(adresKoresp) {
+  return adresKoresp ? `<div class="podmiot-dalej"><strong>${t('Adres koresp.')}:</strong> ${adresZGln(adresKoresp)}</div>` : '';
+}
+
 // Treść bloku podmiotu (bez nagłówka) — także do bloków „przed / po korekcie".
 function podmiotTrescHTML(podmiot) {
   if (!podmiot) return '';
-  let html = '';
-
-  // Nazwa
-  if (podmiot.nazwa) html += `<strong>${podmiot.nazwa}</strong><br>`;
-
-  // NIP z prefiksem
-  if (podmiot.nip) {
-    const nipDisplay = podmiot.prefiks ? `${podmiot.prefiks} ${nipHtml(podmiot.nip)}` : nipHtml(podmiot.nip);
-    html += `<div><strong>NIP:</strong> ${nipDisplay}</div>`;
-  }
-
-  // Adres
-  if (podmiot.adres) {
-    let adresTekst = adresInline(podmiot.adres);
-    html += `<div>${adresTekst.trim()}</div>`;
-  }
-
-  // Adres korespondencyjny
-  if (podmiot.adresKoresp) {
-    let adresKorespTekst = adresZGln(podmiot.adresKoresp);
-    html += `<div style="margin-top: 3px;"><strong>${t('Adres koresp.')}:</strong> ${adresKorespTekst.trim()}</div>`;
-  }
+  let html = podmiotGoraHTML(podmiot) + podmiotKontaktHTML(podmiot.kontakty) + podmiotAdresKorespHTML(podmiot.adresKoresp);
 
   // Grid z dodatkowymi danymi
   let gridItems = [];
@@ -312,9 +363,6 @@ function podmiotTrescHTML(podmiot) {
   if (podmiot.nrKontrahenta) gridItems.push({html: `<span><strong>${t('Nr kontrahenta')}:</strong> ${podmiot.nrKontrahenta}</span>`});
   if (podmiot.idNabywcy) gridItems.push({html: `<span><strong>${t('ID nabywcy')}:</strong> ${podmiot.idNabywcy}</span>`});
   if (podmiot.idWew) gridItems.push({html: `<span><strong>${t('ID wewn.')}:</strong> ${podmiot.idWew}</span>`});
-  if (podmiot.kodUE && podmiot.nrVatUE) gridItems.push({html: `<span><strong>${t('VAT UE')}:</strong> ${podmiot.kodUE} ${podmiot.nrVatUE}</span>`});
-  if (podmiot.kodKrajuId && podmiot.nrID) gridItems.push({html: `<span><strong>${t('ID zagraniczny')}:</strong> ${podmiot.kodKrajuId} ${podmiot.nrID}</span>`});
-  if (podmiot.brakID) gridItems.push({html: `<span><em>${t('bez identyfikatora podatkowego')}</em></span>`});
   // JST i GV tylko przy „tak" — wartości oznaczającej brak nie pokazujemy (v1.9.1)
   if (podmiot.jst === "1") gridItems.push({html: `<span>JST: <strong>${t('jednostka podrzędna')}</strong></span>`});
   if (podmiot.gv === "1") gridItems.push({html: `<span>GV: <strong>${t('członek grupy VAT')}</strong></span>`});
@@ -324,20 +372,6 @@ function podmiotTrescHTML(podmiot) {
     html += '<div class="podmiot-siatka">';
     html += gridItems.map(item => `<div style="white-space: normal;">${item.html}</div>`).join('');
     html += '</div>';
-  }
-
-  // Dane kontaktowe
-  if (podmiot.kontakty && podmiot.kontakty.length > 0) {
-    let kontaktyHtml = '';
-    for (const kontakt of podmiot.kontakty) {
-      let linie = [];
-      if (kontakt.emaile.length > 0) linie.push(`<span><i class="fas fa-envelope"></i> ${kontakt.emaile.join(', ')}</span>`);
-      if (kontakt.telefony.length > 0) linie.push(`<span><i class="fas fa-phone"></i> ${kontakt.telefony.join(', ')}</span>`);
-      if (linie.length > 0) {
-        kontaktyHtml += `<div class="podmiot-kontakt">${linie.join('')}</div>`;
-      }
-    }
-    html += kontaktyHtml;
   }
 
   return html;
@@ -354,35 +388,19 @@ function podmiotZKorektaHTML(tytul, przed, po) {
     : renderPodmiotHTML(po, tytul);
 }
 
+// Układ jak w bloku sprzedawcy i nabywcy (v1.9.5; do v1.9.4 każda dana po etykiecie,
+// „Nazwa:", „Adres:"). Rola, EORI i GLN pod kontaktem.
 function renderPodmiotUpowaznionyHTML(puData) {
   if (!puData) return '';
 
-  let html = `<div class="podmiot"><h2>${tUpper('Podmiot upoważniony')}</h2>`;
-  html += `<div><strong>${t('Nazwa')}:</strong> ${puData.nazwa}</div>`;
-  html += `<div><strong>NIP:</strong> ${nipHtml(puData.nip)}</div>`;
-  if (puData.nrEORI) html += `<div><strong>EORI:</strong> ${puData.nrEORI}</div>`;
+  let html = podmiotGoraHTML(puData) + podmiotKontaktHTML(puData.kontakty) + podmiotAdresKorespHTML(puData.adresKoresp);
+  const dalej = [];
+  if (puData.rola) dalej.push(`<strong>${t('Rola')}:</strong> ${t(authorizedRoleMap[puData.rola]) || puData.rola}`);
+  if (puData.nrEORI) dalej.push(`<strong>EORI:</strong> ${puData.nrEORI}`);
+  if (puData.adres?.gln) dalej.push(`<strong>GLN:</strong> ${puData.adres.gln}`);
+  html += dalej.map(d => `<div class="podmiot-dalej">${d}</div>`).join('');
 
-  if (puData.adres) {
-    let adresTekst = adresZGln(puData.adres);
-    html += `<div><strong>${t('Adres')}:</strong> ${adresTekst.trim()}</div>`;
-  }
-
-  if (puData.adresKoresp) {
-    let adresKorespTekst = adresZGln(puData.adresKoresp);
-    html += `<div><strong>${t('Adres koresp.')}:</strong> ${adresKorespTekst.trim()}</div>`;
-  }
-
-  if (puData.rola) html += `<div><strong>${t('Rola')}:</strong> ${t(authorizedRoleMap[puData.rola]) || puData.rola}</div>`;
-
-  if (puData.kontakty && puData.kontakty.length > 0) {
-    for (const kontakt of puData.kontakty) {
-      if (kontakt.emaile.length > 0) html += `<div><i class="fas fa-envelope"></i> ${kontakt.emaile.join(', ')}</div>`;
-      if (kontakt.telefony.length > 0) html += `<div><i class="fas fa-phone"></i> ${kontakt.telefony.join(', ')}</div>`;
-    }
-  }
-
-  html += `</div>`;
-  return html;
+  return blokPodmiotuHTML(tUpper('Podmiot upoważniony'), html);
 }
 
 // przed — dane tego podmiotu z faktury korygowanej (Podmiot2K sparowany przez
@@ -390,29 +408,14 @@ function renderPodmiotUpowaznionyHTML(puData) {
 function renderPodmiot3HTML(p3Data, przed) {
   if (!p3Data) return '';
 
-  let html = '';
-
-  if (p3Data.nazwa) html += `<strong>${p3Data.nazwa}</strong><br>`;
-
-  if (p3Data.nip) html += `<div><strong>NIP:</strong> ${p3Data.prefiks ? p3Data.prefiks + ' ' : ''}${nipHtml(p3Data.nip)}</div>`;
+  // Układ jak w bloku sprzedawcy i nabywcy (podmiotTrescHTML); ID wewnętrzne przy NIP
+  let html = podmiotGoraHTML(p3Data);
   if (p3Data.idWew) html += `<div><strong>${t('ID wewn.')}:</strong> ${p3Data.idWew}</div>`;
-  if (p3Data.kodUE && p3Data.nrVatUE) html += `<div><strong>${t('VAT UE')}:</strong> ${p3Data.kodUE} ${p3Data.nrVatUE}</div>`;
-  if (p3Data.kodKrajuId && p3Data.nrID) html += `<div><strong>${t('ID zagraniczny')}:</strong> ${p3Data.kodKrajuId} ${p3Data.nrID}</div>`;
-  if (p3Data.brakID) html += `<div><em>${t('bez identyfikatora podatkowego')}</em></div>`;
-
-  if (p3Data.adres) {
-    let adresTekst = adresInline(p3Data.adres);
-    html += `<div>${adresTekst.trim()}</div>`;
-  }
-
-  if (p3Data.adresKoresp) {
-    let adresKorespTekst = adresZGln(p3Data.adresKoresp);
-    html += `<div style="margin-top: 3px;"><strong>${t('Adres koresp.')}:</strong> ${adresKorespTekst.trim()}</div>`;
-  }
+  html += podmiotKontaktHTML(p3Data.kontakty) + podmiotAdresKorespHTML(p3Data.adresKoresp);
 
   // Rola stoi w nagłówku bloku; przy „innej" roli jej opis z XML (OpisRoli) — tutaj, bez
   // zmiany wielkości liter.
-  if (!roleMap[p3Data.rola] && p3Data.opisRoli) html += `<div style="margin-top: 3px;"><strong>${t('Rola')}:</strong> ${p3Data.opisRoli}</div>`;
+  if (!roleMap[p3Data.rola] && p3Data.opisRoli) html += `<div class="podmiot-dalej"><strong>${t('Rola')}:</strong> ${p3Data.opisRoli}</div>`;
 
   let gridItems = [];
   if (p3Data.nrEORI) gridItems.push(`<span><strong>EORI:</strong> ${p3Data.nrEORI}</span>`);
@@ -424,17 +427,6 @@ function renderPodmiot3HTML(p3Data, przed) {
     html += '<div class="podmiot-siatka">';
     html += gridItems.join('');
     html += '</div>';
-  }
-
-  if (p3Data.kontakty && p3Data.kontakty.length > 0) {
-    for (const kontakt of p3Data.kontakty) {
-      if (kontakt.emaile.length > 0 || kontakt.telefony.length > 0) {
-        html += '<div class="podmiot-kontakt">';
-        if (kontakt.emaile.length > 0) html += `<span><i class="fas fa-envelope"></i> ${kontakt.emaile.join(', ')}</span>`;
-        if (kontakt.telefony.length > 0) html += `<span><i class="fas fa-phone"></i> ${kontakt.telefony.join(', ')}</span>`;
-        html += '</div>';
-      }
-    }
   }
 
   const tresc = przed ? przedPoKorekcieHTML(podmiotTrescHTML(przed), html) : html;
@@ -1924,17 +1916,20 @@ function render(xml, fileName, xmlContent) {
   const nipSprzedawcy = p1Raw?.nip;
 
   // ===== BUDOWANIE HTML =====
-  // Kolejność sekcji (v1.9.2, po testach 1.9.3) — ta sama w PDF (generatePdfWithPdfMake):
-  // nagłówek, strony transakcji, płatność, dane faktury, pozycje, zamówienie, tabela VAT,
-  // kwota należności, walidator nagłówka, rozliczenie, zaliczki częściowe, adnotacje,
-  // dodatkowe informacje, warunki transakcji, nowe środki transportu, załączniki, stopka,
-  // weryfikacja. Do v1.9.1 kolejność w HTML i PDF była różna (np. adnotacje, zamówienie).
+  // Kolejność sekcji (v1.9.2, po testach 1.9.3 i w 1.9.5) — ta sama w PDF (generatePdfWithPdfMake):
+  // nagłówek, strony transakcji, dane faktury i płatność obok siebie, dane faktury korygowanej,
+  // faktury zaliczkowe, pozycje, zamówienie, tabela VAT, kwota należności, walidator nagłówka,
+  // rozliczenie, zaliczki częściowe, adnotacje, dodatkowe informacje, warunki transakcji, nowe
+  // środki transportu, załączniki, stopka, weryfikacja. Do v1.9.1 kolejność w HTML i PDF była
+  // różna (np. adnotacje, zamówienie).
   let containerContent = renderNaglowekHTML(faData, fileName, naglowekData);
   containerContent += stronyFaHTML(p1Data, faData.podmiot1K, p2Data, p2kData, puData, p3DataArray, p2kPary);
 
-  // Płatność zawsze w tym samym miejscu, pod nią dane faktury — obie na całą szerokość
-  containerContent += sekcjaHTML(tUpper('Płatność'), renderPaymentInfoHTML(platnoscData));
-  containerContent += daneFakturyHTML(faData);
+  // Dane faktury po lewej, płatność zawsze po prawej; korekta i faktury zaliczkowe pod nimi,
+  // na całą szerokość (numery KSeF)
+  containerContent += danePlatnoscHTML(faData, renderPaymentInfoHTML(platnoscData));
+  containerContent += daneKorygowanejHTML(faData);
+  containerContent += fakturyZaliczkoweHTML(faData);
 
   // Pozycje (pusta = brak tabeli) i zamówienie — treść faktury zaliczkowej (ZAL, KOR_ZAL)
   containerContent += tabelaPozycjiHTML(faData, wierszeArray);
@@ -2205,17 +2200,11 @@ function renderRRDokumentyZaplatyHTML(rrData) {
 }
 
 // Podmiot1K / Podmiot2K w RR zawierają tylko dane identyfikacyjne i adres,
-// więc renderujemy je skrótowo.
+// więc renderujemy je skrótowo — w kolejności bloku podmiotu (podmiotGoraHTML).
 function rrPodmiotKorektaHTML(pkData) {
   if (!pkData) return '';
-  let html = '';
-  if (pkData.nazwa) html += `<strong>${pkData.nazwa}</strong><br>`;
-  if (pkData.nip) html += `<div><strong>NIP:</strong> ${nipHtml(pkData.nip)}</div>`;
-  if (pkData.adres) {
-    let a = adresZGln(pkData.adres);
-    html += `<div>${a.trim()}</div>`;
-  }
-  return html;
+  return podmiotGoraHTML(pkData)
+    + (pkData.adres?.gln ? `<div class="podmiot-dalej"><strong>GLN:</strong> ${pkData.adres.gln}</div>` : '');
 }
 
 // Sekcja podmiotu z ewentualnym stanem przed korektą (Podmiot1K / Podmiot2K).
@@ -2308,11 +2297,10 @@ function renderRRDokument(xml, fileName, xmlContent) {
   p3DataArray.forEach(p3 => (podmiot3PoStronieSprzedawcy(p3, true) ? lewe : prawe).push(renderPodmiot3HTML(p3)));
   c += stronyTransakcjiHTML(lewe, prawe);
 
-  // Płatność i dane faktury — jak w FA(3): na całą szerokość, płatność zawsze pod stronami,
-  // sekcja tylko z treścią. NrFaKorygowany to POPRAWNY numer przy korekcie błędnego numeru
-  // (daneFakturyWiersze).
-  c += sekcjaHTML('PŁATNOŚĆ', renderRRPaymentInfoHTML(platnoscData));
-  c += daneFakturyHTML(rrData);
+  // Dane faktury i płatność obok siebie, pod nimi dane faktury korygowanej — jak w FA(3).
+  // NrFaKorygowany to POPRAWNY numer przy korekcie błędnego numeru (daneKorygowanejWiersze).
+  c += danePlatnoscHTML(rrData, renderRRPaymentInfoHTML(platnoscData));
+  c += daneKorygowanejHTML(rrData);
 
   // Tabela pozycji
   let tableRows = '';

@@ -1,5 +1,5 @@
 // ============================================================================
-// main.js - wersja 1.9.4 (generowanie PDF i obsługa zdarzeń)
+// main.js - wersja 1.9.5 (generowanie PDF i obsługa zdarzeń)
 // ============================================================================
 // Zakładamy, że core.js, utils.js i renderer.js są załadowane przed main.js
 
@@ -7,19 +7,63 @@
 // FUNKCJE GENERUJĄCE PDF
 // ============================================================================
 
+// Blok podmiotu od v1.9.5 — kolejność jak w HTML (podmiotTrescHTML w renderer.js): nazwa,
+// adres w liniach (adresLinie), identyfikator podatkowy, dane kontaktowe, a pod nimi adres
+// korespondencyjny i dane dodatkowe. Do v1.9.4 NIP nad adresem, adres w jednej linii,
+// kontakt na samym dole.
+// Identyfikator podatkowy pogrubiony, nad nim i pod nim 3 pt odstępu — jak .podmiot-nip w HTML.
+function pdfPodmiotGora(p) {
+  const c = [];
+  if (p.nazwa) c.push({ text: p.nazwa, bold: true, margin: [0, 0, 0, 1] });
+  for (const linia of adresLinie(p.adres)) c.push({ text: linia, margin: [0, 0, 0, 1] });
+  const ident = identyfikatoryPodmiotu(p).map(x => ({ text: x, bold: true, margin: [0, 0, 0, 1] }));
+  if (p.brakID) ident.push({ text: t('bez identyfikatora podatkowego'), italics: true, margin: [0, 0, 0, 1] });
+  if (ident.length) {
+    ident[0].margin = [0, 2, 0, ident[0].margin[3]];   // + 1 pt pod adresem = 3 pt
+    ident[ident.length - 1].margin = [0, ident[ident.length - 1].margin[1], 0, 3];
+  }
+  return c.concat(ident);
+}
+
+// Dane kontaktowe — jak w HTML: e-mail i telefon w jednej linii, a gdy się nie mieszczą, dalsze
+// w następnej. Każdy adres i numer to niełamliwa całość (noWrap): pdfmake łamie linię po każdym
+// łączniku, więc „…@firma-handlowa.pl" rozpadał się na „firma-" i „handlowa.pl" (zgłoszenie
+// Jakuba z testów 1.9.5). Gdy „e-mail: adres" jest dłuższe niż PDF_KONTAKT_ZNAKI, etykieta
+// i adres są osobnymi całościami — adres przechodzi w całości do następnej linii. Łamie się
+// tylko adres dłuższy niż PDF_KONTAKT_ZNAKI: niełamliwy wyszedłby poza kolumnę (linia bloku
+// mieści ok. 77 zwykłych znaków przy 7 pt; wielkie litery, m, w i @ liczone jak 1,4 znaku).
+// [] gdy brak.
+const PDF_KONTAKT_ZNAKI = 70;
+const pdfDlugoscKontaktu = s => [...s].reduce((a, z) => a + (/[A-Z@mw]/.test(z) ? 1.4 : 1), 0);
+function pdfPodmiotKontakt(kontakty) {
+  const grupy = [];
+  for (const kontakt of (kontakty || [])) {
+    if (kontakt.emaile.length > 0) grupy.push([t('e-mail'), kontakt.emaile]);
+    if (kontakt.telefony.length > 0) grupy.push([t('tel.'), kontakt.telefony]);
+  }
+  const czesci = [];   // napisy do złożenia w linię; między nimi miejsce łamania
+  grupy.forEach(([etykieta, wartosci], gi) => wartosci.forEach((w, i) => {
+    // przecinek po wartości w grupie, „ •" po ostatniej (poza ostatnią grupą) — znak zostaje na końcu linii
+    const tekst = w + (i < wartosci.length - 1 ? ',' : gi < grupy.length - 1 ? ' •' : '');
+    if (i) czesci.push(tekst);
+    else if (pdfDlugoscKontaktu(`${etykieta}: ${tekst}`) <= PDF_KONTAKT_ZNAKI) czesci.push(`${etykieta}: ${tekst}`);
+    else czesci.push(`${etykieta}:`, tekst);
+  }));
+  if (!czesci.length) return [];
+  const text = czesci.flatMap((c, i) => {
+    const czesc = pdfDlugoscKontaktu(c) <= PDF_KONTAKT_ZNAKI ? { text: c, noWrap: true } : { text: c };
+    return i ? [{ text: ' ' }, czesc] : [czesc];
+  });
+  return [{ text, margin: [0, 1, 0, 0], fontSize: 7 }];
+}
+
+function pdfPodmiotAdresKoresp(adresKoresp) {
+  return adresKoresp ? [{ text: `${t('Adres koresp.')}: ${adresZGln(adresKoresp)}`, margin: [0, 2, 0, 1], fontSize: 7 }] : [];
+}
+
 function pdfRenderPodmiot(data, tytul) {
   if (!data) return [];
-  let content = [pdfSectionHeader(tytul, 0)];
-  if (data.nazwa) content.push({ text: data.nazwa, bold: true, margin: [0, 0, 0, 1] });
-  if (data.nip) content.push({ text: `NIP: ${data.prefiks ? data.prefiks + ' ' : ''}${data.nip}`, margin: [0, 0, 0, 1] });
-  if (data.adres) {
-    let adresTekst = adresInline(data.adres);
-    content.push({ text: adresTekst.trim(), margin: [0, 0, 0, 1] });
-  }
-  if (data.adresKoresp) {
-    let adresKorespTekst = adresZGln(data.adresKoresp);
-    content.push({ text: `${t('Adres koresp.')}: ${adresKorespTekst.trim()}`, margin: [0, 0, 0, 1], fontSize: 7 });
-  }
+  let content = [pdfSectionHeader(tytul, 0), ...pdfPodmiotGora(data), ...pdfPodmiotKontakt(data.kontakty), ...pdfPodmiotAdresKoresp(data.adresKoresp)];
 
   let gridItems = [];
   if (data.nrEORI) gridItems.push({ text: `EORI: ${data.nrEORI}`, fontSize: 7 });
@@ -27,9 +71,6 @@ function pdfRenderPodmiot(data, tytul) {
   if (data.nrKlienta) gridItems.push({ text: `${t('Nr klienta')}: ${data.nrKlienta}`, fontSize: 7 });
   if (data.idNabywcy) gridItems.push({ text: `${t('ID nabywcy')}: ${data.idNabywcy}`, fontSize: 7 });
   if (data.idWew) gridItems.push({ text: `${t('ID wewn.')}: ${data.idWew}`, fontSize: 7 });
-  if (data.kodUE && data.nrVatUE) gridItems.push({ text: `${t('VAT UE')}: ${data.kodUE} ${data.nrVatUE}`, fontSize: 7 });
-  if (data.kodKrajuId && data.nrID) gridItems.push({ text: `${t('ID zagraniczny')}: ${data.kodKrajuId} ${data.nrID}`, fontSize: 7 });
-  if (data.brakID) gridItems.push({ text: t('bez identyfikatora podatkowego'), italics: true, fontSize: 7 });
   // JST i GV tylko przy „tak" — jak w HTML (wartości oznaczającej brak nie pokazujemy)
   if (data.jst === "1") gridItems.push({ text: `JST: ${t('jednostka podrzędna')}`, fontSize: 7 });
   if (data.gv === "1") gridItems.push({ text: `GV: ${t('członek grupy VAT')}`, fontSize: 7 });
@@ -37,18 +78,6 @@ function pdfRenderPodmiot(data, tytul) {
 
   if (gridItems.length > 0) {
     content.push(pdfCreateGrid(gridItems, 3));
-  }
-
-  // Dane kontaktowe
-  if (data.kontakty && data.kontakty.length > 0) {
-    let kontaktyText = [];
-    for (let kontakt of data.kontakty) {
-      if (kontakt.emaile.length > 0) kontaktyText.push(`${t('e-mail')}: ${kontakt.emaile.join(', ')}`);
-      if (kontakt.telefony.length > 0) kontaktyText.push(`${t('tel.')}: ${kontakt.telefony.join(', ')}`);
-    }
-    if (kontaktyText.length > 0) {
-      content.push({ text: kontaktyText.join(' • '), margin: [0, 1, 0, 0], fontSize: 7 });
-    }
   }
 
   return content;
@@ -64,32 +93,17 @@ function pdfRenderPodmiotZKorekta(przed, po, tytul) {
   return content;
 }
 
+// Układ jak w bloku sprzedawcy i nabywcy — jak w HTML (renderPodmiotUpowaznionyHTML)
 function pdfRenderPodmiotUpowazniony(puData) {
   if (!puData) return null;
 
-  let content = [pdfSectionHeader(tUpper('Podmiot upoważniony'))];
-  content.push({ text: `${t('Nazwa')}: ${puData.nazwa}`, margin: [0, 0, 0, 1] });
-  content.push({ text: `NIP: ${puData.nip}`, margin: [0, 0, 0, 1] });
-  if (puData.nrEORI) content.push({ text: `EORI: ${puData.nrEORI}`, margin: [0, 0, 0, 1] });
-
-  if (puData.adres) {
-    let adresTekst = adresZGln(puData.adres);
-    content.push({ text: `${t('Adres')}: ${adresTekst.trim()}`, margin: [0, 0, 0, 1] });
-  }
-
-  if (puData.adresKoresp) {
-    let adresKorespTekst = adresZGln(puData.adresKoresp);
-    content.push({ text: `${t('Adres koresp.')}: ${adresKorespTekst.trim()}`, margin: [0, 0, 0, 1], fontSize: 8 });
-  }
-
-  if (puData.rola) content.push({ text: `${t('Rola')}: ${t(authorizedRoleMap[puData.rola]) || puData.rola}`, margin: [0, 0, 0, 1] });
-
-  if (puData.kontakty && puData.kontakty.length > 0) {
-    for (let kontakt of puData.kontakty) {
-      if (kontakt.emaile.length > 0) content.push({ text: `${t('e-mail')}: ${kontakt.emaile.join(', ')}`, margin: [0, 0, 0, 1], fontSize: 8 });
-      if (kontakt.telefony.length > 0) content.push({ text: `${t('tel.')}: ${kontakt.telefony.join(', ')}`, margin: [0, 0, 0, 1], fontSize: 8 });
-    }
-  }
+  let content = [pdfSectionHeader(tUpper('Podmiot upoważniony')), ...pdfPodmiotGora(puData),
+    ...pdfPodmiotKontakt(puData.kontakty), ...pdfPodmiotAdresKoresp(puData.adresKoresp)];
+  const dalej = [];
+  if (puData.rola) dalej.push(`${t('Rola')}: ${t(authorizedRoleMap[puData.rola]) || puData.rola}`);
+  if (puData.nrEORI) dalej.push(`EORI: ${puData.nrEORI}`);
+  if (puData.adres?.gln) dalej.push(`GLN: ${puData.adres.gln}`);
+  dalej.forEach((d, i) => content.push({ text: d, margin: [0, i ? 0 : 2, 0, 1], fontSize: 7 }));
 
   return { stack: content, margin: [0, 0, 0, 1] };
 }
@@ -106,25 +120,13 @@ function pdfRenderPodmiot3(p3Data, przed) {
     content.push({ text: tUpper('Po korekcie'), fontSize: 8, color: '#27ae60', margin: [0, 3, 0, 1] });
   }
 
-  if (p3Data.nazwa) content.push({ text: p3Data.nazwa, bold: true, margin: [0, 0, 0, 1] });
-  if (p3Data.nip) content.push({ text: `NIP: ${p3Data.prefiks ? p3Data.prefiks + ' ' : ''}${p3Data.nip}`, margin: [0, 0, 0, 1] });
+  // Układ jak w bloku sprzedawcy i nabywcy (pdfRenderPodmiot); ID wewnętrzne przy NIP
+  content.push(...pdfPodmiotGora(p3Data));
   if (p3Data.idWew) content.push({ text: `${t('ID wewn.')}: ${p3Data.idWew}`, margin: [0, 0, 0, 1] });
-  if (p3Data.kodUE && p3Data.nrVatUE) content.push({ text: `${t('VAT UE')}: ${p3Data.kodUE} ${p3Data.nrVatUE}`, margin: [0, 0, 0, 1] });
-  if (p3Data.kodKrajuId && p3Data.nrID) content.push({ text: `${t('ID zagraniczny')}: ${p3Data.kodKrajuId} ${p3Data.nrID}`, margin: [0, 0, 0, 1] });
-  if (p3Data.brakID) content.push({ text: t('bez identyfikatora podatkowego'), italics: true, margin: [0, 0, 0, 1] });
-
-  if (p3Data.adres) {
-    let adresTekst = adresInline(p3Data.adres);
-    content.push({ text: adresTekst.trim(), margin: [0, 0, 0, 1] });
-  }
-
-  if (p3Data.adresKoresp) {
-    let adresKorespTekst = adresZGln(p3Data.adresKoresp);
-    content.push({ text: `${t('Adres koresp.')}: ${adresKorespTekst.trim()}`, margin: [0, 0, 0, 1], fontSize: 7 });
-  }
+  content.push(...pdfPodmiotKontakt(p3Data.kontakty), ...pdfPodmiotAdresKoresp(p3Data.adresKoresp));
 
   // Przy „innej" roli jej opis z XML (OpisRoli) — reszta ról stoi w nagłówku
-  if (!roleMap[p3Data.rola] && p3Data.opisRoli) content.push({ text: `${t('Rola')}: ${p3Data.opisRoli}`, margin: [0, 1, 0, 1] });
+  if (!roleMap[p3Data.rola] && p3Data.opisRoli) content.push({ text: `${t('Rola')}: ${p3Data.opisRoli}`, margin: [0, 2, 0, 1] });
 
   let gridItems = [];
   if (p3Data.nrEORI) gridItems.push({ text: `EORI: ${p3Data.nrEORI}`, fontSize: 7 });
@@ -134,17 +136,6 @@ function pdfRenderPodmiot3(p3Data, przed) {
 
   if (gridItems.length > 0) {
     content.push(pdfCreateGrid(gridItems, 3));
-  }
-
-  if (p3Data.kontakty && p3Data.kontakty.length > 0) {
-    let kontaktyText = [];
-    for (let kontakt of p3Data.kontakty) {
-      if (kontakt.emaile.length > 0) kontaktyText.push(`${t('e-mail')}: ${kontakt.emaile.join(', ')}`);
-      if (kontakt.telefony.length > 0) kontaktyText.push(`${t('tel.')}: ${kontakt.telefony.join(', ')}`);
-    }
-    if (kontaktyText.length > 0) {
-      content.push({ text: kontaktyText.join(' • '), margin: [0, 1, 0, 0], fontSize: 7 });
-    }
   }
 
   return { stack: content, margin: [0, 0, 0, 3] };
@@ -166,7 +157,7 @@ function pdfRenderPodmiot2KFull(p2kFullArray) {
 // Strony transakcji — bloki w dwóch kolumnach według roli, jak w HTML (stronyFaHTML).
 // Przy więcej niż dwóch blokach ramka może przejść na następną stronę (Podmiot3 bywa do 100).
 function pdfStrony(lewe, prawe) {
-  const kolumna = bloki => bloki.map((b, i) => ({ stack: Array.isArray(b) ? b : [b], margin: [0, i ? 8 : 0, 0, 0] }));
+  const kolumna = bloki => bloki.map((b, i) => ({ stack: Array.isArray(b) ? b : [b], margin: [0, i ? 6 : 0, 0, 0] }));   // do v1.9.4 8 pt
   return pdfTwoBox(kolumna(lewe), kolumna(prawe), lewe.length + prawe.length > 2);
 }
 
@@ -212,7 +203,7 @@ function pdfPodsumowanie(faData, platnosc, rozliczenie) {
       { width: vatSummaryHasPln(faData) ? '58%' : '45%', stack: kolumna }
     ],
     unbreakable: true,
-    margin: [0, 0, 0, 12]
+    margin: [0, 0, 0, 10]   // do v1.9.4 12 pt
   };
 }
 
@@ -317,12 +308,24 @@ function pdfRenderNoweSrodki(a) {
   return { stack: content, margin: [0, 0, 0, 4] };
 }
 
-// Nagłówek PDF — prawa kolumna (daty, waluta) i linia z numerem KSeF; treść wspólna
-// z HTML (naglowekDaty, naglowekMeta, numerKSeFZPliku w renderer.js), FA(3) i RR.
-function pdfNaglowekDaty(d) {
-  return naglowekDaty(d).map(([e, v]) => e === t('Waluta')
-    ? { text: `${e}: ${v}`, fontSize: 7, color: '#7f8c8d' }
-    : { text: `${e}: ${v}`, fontSize: 8, color: '#2c3e50' });
+// Nagłówek PDF — rodzaj i numer po lewej, data wystawienia z miejscem po prawej, pod linią
+// numer KSeF; treść wspólna z HTML (dataWystawieniaPara, naglowekMeta, numerKSeFZPliku
+// w renderer.js), FA(3) i RR. Data sprzedaży i waluta od v1.9.5 w „Dane faktury"
+// (pdfDanePlatnosc); w 1.9.2–1.9.4 stały w prawej kolumnie nagłówka.
+function pdfNaglowekTytul(d) {
+  const [eWyst, wWyst] = dataWystawieniaPara(d);
+  return {
+    columns: [
+      { width: '*', stack: [
+        { text: d.rodzajDisplay.toUpperCase() + (d.nrFaktury ? ' ' + t('nr') : ''), fontSize: 12, color: '#1a5276', bold: true, margin: [0, 0, 0, 1] },
+        { text: d.nrFaktury || t('(brak numeru)'), fontSize: 14, bold: true, color: '#1a5276' },
+        { text: t('Wizualizacja faktury ustrukturyzowanej XML'), fontSize: 7, color: '#95a5a6', margin: [0, 2, 0, 0] }
+      ] },
+      { width: 'auto', text: `${eWyst}: ${wWyst}`, fontSize: 8, color: '#2c3e50', alignment: 'right' }
+    ],
+    columnGap: 12,
+    margin: [0, 0, 0, 3]
+  };
 }
 
 function pdfNaglowekMeta(fileName, naglowekData) {
@@ -332,14 +335,29 @@ function pdfNaglowekMeta(fileName, naglowekData) {
     : [{ text: `${t('Nr KSeF')}: `, fontSize: 8.5, color: '#2c3e50' }, { text: nr.numer, fontSize: 8.5, bold: true, color: '#2c3e50' }]
         .concat(nr.poprawny ? [] : [{ text: ` (${t('błędna suma kontrolna')})`, fontSize: 8.5, color: '#c0392b' }]);
   const meta = naglowekMeta(naglowekData).map(m => ({ text: '  ·  ' + m, fontSize: 7, color: '#95a5a6' }));
-  return { text: ksef.concat(meta), margin: [0, 0, 0, 12] };
+  return { text: ksef.concat(meta), margin: [0, 0, 0, 10] };   // do v1.9.4 12 pt
 }
 
-// „Dane faktury" — lista wspólna z HTML (daneFakturyWiersze); null = sekcji nie ma.
-// Na całą szerokość, pod „Płatnością" (daneFakturyHTML w renderer.js — dlaczego).
-function pdfDaneFaktury(d) {
-  const kv = pdfKv(daneFakturyWiersze(d));
-  return kv ? [pdfSectionHeader(tUpper('Dane faktury')), kv] : null;
+// „Dane faktury" po lewej, „Płatność" po prawej — w kolumnach stron transakcji, jak w HTML
+// (danePlatnoscHTML w renderer.js — dlaczego). platnoscPdf — pdfRenderPaymentInfo /
+// pdfRenderRRPaymentInfo; bez niego prawa kolumna zostaje pusta (bez linii działowej).
+function pdfDanePlatnosc(d, platnoscPdf) {
+  const box = pdfTwoBox([pdfSectionHeader(tUpper('Dane faktury')), pdfKv(daneFakturyWiersze(d))],
+    platnoscPdf ? [pdfSectionHeader(tUpper('Płatność')), platnoscPdf] : [{ text: '' }]);
+  if (!platnoscPdf) box.layout.vLineWidth = () => 0;
+  return box;
+}
+
+// Korekta i faktury zaliczkowe — listy wspólne z HTML (daneKorygowanejWiersze,
+// fakturyZaliczkoweLinie), na całą szerokość; null = sekcji nie ma.
+function pdfDaneKorygowanej(d) {
+  const kv = pdfKv(daneKorygowanejWiersze(d));
+  return kv ? [pdfSectionHeader(tUpper('Dane faktury korygowanej')), kv] : null;
+}
+
+function pdfFakturyZaliczkowe(d) {
+  const linie = fakturyZaliczkoweLinie(d);
+  return linie.length ? [pdfSectionHeader(tUpper('Faktury zaliczkowe')), { stack: linie.map(l => ({ text: l, margin: [0, 0, 0, 1] })) }] : null;
 }
 
 // Waluta stoi od v1.9.2 tylko w nagłówku, status sprzedawcy tylko w jego bloku — jak w HTML.
@@ -533,9 +551,11 @@ function pdfCreateGrid(items, columns = 3) {
     rows.push(row);
   }
 
+  // Pierwsza kolumna bez wewnętrznego marginesu — dane zaczynają się równo z NIP-em i adresem
+  // nad nimi (do v1.9.5 2 pt w prawo: zgłoszenie Jakuba, „jakby niewidzialne obramowanie")
   return {
     table: { widths: Array(columns).fill('*'), body: rows },
-    layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 2, paddingRight: () => 2, paddingTop: () => 1, paddingBottom: () => 1 }
+    layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: i => i ? 4 : 0, paddingRight: () => 0, paddingTop: () => 1, paddingBottom: () => 1 }
   };
 }
 
@@ -560,15 +580,17 @@ function pdfSectionHeader(title, topMargin) {
   return {
     stack: [
       { text: title, bold: true, fontSize: 9, color: '#1a5276', margin: [0, topMargin, 0, 2] },
-      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 150, y2: 0, lineWidth: 0.5, lineColor: '#1a5276' }], margin: [0, 0, 0, 4] }
+      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 150, y2: 0, lineWidth: 0.5, lineColor: '#1a5276' }], margin: [0, 0, 0, 3] }
     ]
   };
 }
 
 // Odstęp pod każdym blokiem PDF (podmioty, dane faktury, tabele, sekcje). Do v1.9.1
 // 4 pt — po zniknięciu wartości „nie" (adnotacje) faktura zrobiła się krótsza i za
-// ciasna (zgłoszenie Jakuba z testów 1.9.1: „ma być skompresowane, ale mniej").
-const PDF_ODSTEP = 6;
+// ciasna (zgłoszenie Jakuba z testów 1.9.1: „ma być skompresowane, ale mniej"), w 1.9.1–1.9.4
+// 6 pt. Od v1.9.5 5 pt — po testach 1.9.5 Jakub: „można lekko skompresować faktury"; razem
+// z nim mniejsze odstępy pod nagłówkiem sekcji, między blokami podmiotów i pod kwotą.
+const PDF_ODSTEP = 5;
 
 function pdfBox(content, breakable) {
   const items = Array.isArray(content) ? content : [content];
@@ -1017,29 +1039,8 @@ function generatePdfWithPdfMake(action = 'download') {
       }
     };
 
-    // Nagłówek - dwukolumnowy: typ+numer po lewej, daty po prawej
-    docDefinition.content.push({
-      table: {
-        widths: ['*', 'auto'],
-        body: [[
-          {
-            border: [false, false, false, false],
-            stack: [
-              { text: faData.rodzajDisplay.toUpperCase() + (faData.nrFaktury ? ' ' + t('nr') : ''), fontSize: 12, color: '#1a5276', bold: true, margin: [0, 0, 0, 1] },
-              { text: faData.nrFaktury || t('(brak numeru)'), fontSize: 14, bold: true, color: '#1a5276' },
-              { text: t('Wizualizacja faktury ustrukturyzowanej XML'), fontSize: 7, color: '#95a5a6', margin: [0, 2, 0, 0] }
-            ]
-          },
-          {
-            border: [false, false, false, false],
-            alignment: 'right',
-            stack: pdfNaglowekDaty(faData)   // data z miejscem wystawienia, sprzedaż/okres, waluta
-          }
-        ]]
-      },
-      layout: 'noBorders',
-      margin: [0, 0, 0, 3]
-    });
+    // Nagłówek: rodzaj i numer (daty i waluta od v1.9.5 w „Dane faktury")
+    docDefinition.content.push(pdfNaglowekTytul(faData));
 
     // Linia rozdzielająca + numer KSeF (czytelnie), system i data wytworzenia (drobno)
     docDefinition.content.push({
@@ -1048,10 +1049,11 @@ function generatePdfWithPdfMake(action = 'download') {
     });
     docDefinition.content.push(pdfNaglowekMeta(currentFileName, naglowekData));
 
-    // Kolejność sekcji (v1.9.2, po testach 1.9.3) — ta sama co w HTML (render() w renderer.js):
-    // strony transakcji, płatność, dane faktury, pozycje, zamówienie, tabela VAT, kwota,
-    // walidator, rozliczenie, zaliczki częściowe, adnotacje, dodatkowe informacje, warunki
-    // transakcji, nowe środki transportu, załączniki, stopka, weryfikacja.
+    // Kolejność sekcji (v1.9.2, po testach 1.9.3 i w 1.9.5) — ta sama co w HTML (render()
+    // w renderer.js): strony transakcji, dane faktury i płatność obok siebie, dane faktury
+    // korygowanej, faktury zaliczkowe, pozycje, zamówienie, tabela VAT, kwota, walidator,
+    // rozliczenie, zaliczki częściowe, adnotacje, dodatkowe informacje, warunki transakcji,
+    // nowe środki transportu, załączniki, stopka, weryfikacja.
 
     // Strony transakcji — kolumny według roli (stronyFaHTML w renderer.js): sprzedawca
     // (z danymi sprzed korekty), podmiot upoważniony i Podmiot3 po stronie sprzedawcy po
@@ -1072,12 +1074,13 @@ function generatePdfWithPdfMake(action = 'download') {
     if (p2kBezPary) prawe.push(p2kBezPary);
     docDefinition.content.push(pdfStrony(lewe, prawe));
 
-    // Płatność zawsze w tym samym miejscu, pod nią dane faktury (korygowane faktury, korekta,
-    // faktury zaliczkowe — numer i daty są w nagłówku); obie na całą szerokość, tylko z treścią
-    const platnoscPdf = pdfRenderPaymentInfo(platnoscData);
-    if (platnoscPdf) docDefinition.content.push(pdfBox([pdfSectionHeader(tUpper('Płatność')), platnoscPdf]));
-    const daneFakturyPdf = pdfDaneFaktury(faData);
-    if (daneFakturyPdf) docDefinition.content.push(pdfBox(daneFakturyPdf));
+    // Dane faktury po lewej, płatność zawsze po prawej; korekta i faktury zaliczkowe pod nimi,
+    // na całą szerokość (numery KSeF), tylko z treścią
+    docDefinition.content.push(pdfDanePlatnosc(faData, pdfRenderPaymentInfo(platnoscData)));
+    const daneKorygowanejPdf = pdfDaneKorygowanej(faData);
+    if (daneKorygowanejPdf) docDefinition.content.push(pdfBox(daneKorygowanejPdf));
+    const fakturyZaliczkowePdf = pdfFakturyZaliczkowe(faData);
+    if (fakturyZaliczkowePdf) docDefinition.content.push(pdfBox(fakturyZaliczkowePdf));
 
     // Tabela z wierszami. fontSize: 7 propaguje do komórek bez własnego fontSize
     // — czcionka mniejsza o 1 vs domyślne 8, żeby kolumna "Cena po rabacie" miała miejsce.
@@ -1781,19 +1784,11 @@ if (uploadArea) {
 // Bez i18n — etykiety nie przechodzą przez t() (patrz komentarz w renderer.js).
 // ============================================================================
 
+// Kolejność jak w FA(3) (pdfRenderPodmiot): nazwa, adres w liniach, NIP, kontakt, reszta.
+// Wspólne kawałki wołają t() — renderowanie RR wymusza polski, więc napisy są polskie.
 function pdfRenderRRPodmiot(data, tytul) {
   if (!data) return [];
-  const content = [pdfSectionHeader(tytul, 0)];
-  if (data.nazwa) content.push({ text: data.nazwa, bold: true, margin: [0, 0, 0, 1] });
-  if (data.nip) content.push({ text: `NIP: ${data.nip}`, margin: [0, 0, 0, 1] });
-  if (data.adres) {
-    let a = adresInline(data.adres);
-    content.push({ text: a.trim(), margin: [0, 0, 0, 1] });
-  }
-  if (data.adresKoresp) {
-    let a = adresZGln(data.adresKoresp);
-    content.push({ text: `Adres koresp.: ${a.trim()}`, margin: [0, 0, 0, 1], fontSize: 7 });
-  }
+  const content = [pdfSectionHeader(tytul, 0), ...pdfPodmiotGora(data), ...pdfPodmiotKontakt(data.kontakty), ...pdfPodmiotAdresKoresp(data.adresKoresp)];
 
   const gridItems = [];
   if (data.adres && data.adres.gln) gridItems.push({ text: `GLN: ${data.adres.gln}`, fontSize: 7 });
@@ -1801,14 +1796,6 @@ function pdfRenderRRPodmiot(data, tytul) {
   if (data.status) gridItems.push({ text: `Status: ${taxpayerStatusMap[data.status] || data.status}`, fontSize: 7 });
   if (gridItems.length > 0) content.push(pdfCreateGrid(gridItems, 3));
 
-  if (data.kontakty && data.kontakty.length > 0) {
-    const linie = [];
-    for (const k of data.kontakty) {
-      if (k.emaile.length > 0) linie.push(`e-mail: ${k.emaile.join(', ')}`);
-      if (k.telefony.length > 0) linie.push(`tel.: ${k.telefony.join(', ')}`);
-    }
-    if (linie.length > 0) content.push({ text: linie.join(' • '), margin: [0, 1, 0, 0], fontSize: 7 });
-  }
   return content;
 }
 
@@ -1816,13 +1803,10 @@ function pdfRenderRRPodmiot(data, tytul) {
 function pdfRenderRRPodmiotZKorekta(przed, po, tytul) {
   const content = [pdfSectionHeader(tytul, 0)];
   content.push({ text: 'PRZED KOREKTĄ', fontSize: 6.5, color: '#7f8c8d', margin: [0, 0, 0, 1] });
-  if (przed.nazwa) content.push({ text: przed.nazwa, bold: true, fontSize: 7.5 });
-  if (przed.nip) content.push({ text: `NIP: ${przed.nip}`, fontSize: 7.5 });
-  if (przed.adres) {
-    let a = adresZGln(przed.adres);
-    content.push({ text: a.trim(), fontSize: 7.5, margin: [0, 0, 0, 3] });
-  }
-  content.push({ text: 'PO KOREKCIE', fontSize: 6.5, color: '#27ae60', margin: [0, 2, 0, 1] });
+  // nazwa, adres w liniach, NIP — jak w bloku podmiotu, drobniej
+  content.push(...pdfPodmiotGora(przed).map(n => Object.assign(n, { fontSize: 7.5 })));
+  if (przed.adres && przed.adres.gln) content.push({ text: `GLN: ${przed.adres.gln}`, fontSize: 7.5 });
+  content.push({ text: 'PO KOREKCIE', fontSize: 6.5, color: '#27ae60', margin: [0, 5, 0, 1] });
   // Stan po korekcie w pełnym zakresie — jak w HTML i jak w FA(3). Do v1.8.7 PDF
   // pokazywał tu tylko nazwę, NIP i adres; adres korespondencyjny, GLN, kontakt,
   // nr kontrahenta i status podmiotu znikały.
@@ -2157,29 +2141,8 @@ function generateRRPdfWithPdfMake(action = 'download') {
       }
     };
 
-    // Nagłówek
-    docDefinition.content.push({
-      table: {
-        widths: ['*', 'auto'],
-        body: [[
-          {
-            border: [false, false, false, false],
-            stack: [
-              { text: rrData.rodzajDisplay.toUpperCase() + (rrData.nrFaktury ? ' nr' : ''), fontSize: 12, color: '#1a5276', bold: true, margin: [0, 0, 0, 1] },
-              { text: rrData.nrFaktury || '(brak numeru)', fontSize: 14, bold: true, color: '#1a5276' },
-              { text: 'Wizualizacja faktury ustrukturyzowanej XML', fontSize: 7, color: '#95a5a6', margin: [0, 2, 0, 0] }
-            ]
-          },
-          {
-            border: [false, false, false, false],
-            alignment: 'right',
-            stack: pdfNaglowekDaty(rrData)   // data wystawienia z miejscem, data nabycia (P_4A), waluta
-          }
-        ]]
-      },
-      layout: 'noBorders',
-      margin: [0, 0, 0, 3]
-    });
+    // Nagłówek: rodzaj i numer (data wystawienia, data nabycia i waluta w „Dane faktury")
+    docDefinition.content.push(pdfNaglowekTytul(rrData));
 
     docDefinition.content.push({
       canvas: [{ type: 'line', x1: 0, y1: 0, x2: 545, y2: 0, lineWidth: 0.5, lineColor: '#bdc3c7' }],
@@ -2201,12 +2164,10 @@ function generateRRPdfWithPdfMake(action = 'download') {
     });
     docDefinition.content.push(pdfStrony(lewe, prawe));
 
-    // Płatność i dane faktury — jak w FA(3): na całą szerokość, płatność zawsze pod stronami;
-    // korygowane faktury i korekta w „Dane faktury" (daneFakturyWiersze), sekcje tylko z treścią
-    const platnoscPdf = pdfRenderRRPaymentInfo(platnoscData);
-    if (platnoscPdf) docDefinition.content.push(pdfBox([pdfSectionHeader('PŁATNOŚĆ'), platnoscPdf]));
-    const daneFakturyPdf = pdfDaneFaktury(rrData);
-    if (daneFakturyPdf) docDefinition.content.push(pdfBox(daneFakturyPdf));
+    // Dane faktury i płatność obok siebie, pod nimi dane faktury korygowanej — jak w FA(3)
+    docDefinition.content.push(pdfDanePlatnosc(rrData, pdfRenderRRPaymentInfo(platnoscData)));
+    const daneKorygowanejPdf = pdfDaneKorygowanej(rrData);
+    if (daneKorygowanejPdf) docDefinition.content.push(pdfBox(daneKorygowanejPdf));
 
     // Tabela pozycji — bez wierszy pomijamy całkowicie (jak w HTML)
     if (wierszeArray.length > 0) {

@@ -1,8 +1,8 @@
 // ============================================================================
-// utils.js - wersja 1.9.4 (pomocnicze funkcje UI i nawigacji)
+// utils.js - wersja 1.9.5 (pomocnicze funkcje UI i nawigacji)
 // ============================================================================
-const APP_VERSION = '1.9.4';
-const BUILD_DATE = '2026-10-17';
+const APP_VERSION = '1.9.5';
+const BUILD_DATE = '2026-10-22';
 
 // ============================================================================
 // STAŁE GLOBALNE (UI)

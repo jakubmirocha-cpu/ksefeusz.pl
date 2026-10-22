@@ -1,5 +1,5 @@
 // ============================================================================
-// i18n.js - wersja 1.9.4 (tłumaczenie szablonu wizualizacji)
+// i18n.js - wersja 1.9.5 (tłumaczenie szablonu wizualizacji)
 // ============================================================================
 // Wspólne źródło prawdy dla obu torów renderowania (renderer.js = HTML,
 // main.js = PDF) oraz dla słowników kodów w core.js.
@@ -113,7 +113,6 @@ I18N.en = {
   'Podmiot upoważniony': 'Authorised entity',
   'Podmiot trzeci': 'Third party',
   '(inny)': '(other)',
-  'Nazwa': 'Name',
   'Adres': 'Address',
   'Adres koresp.': 'Mailing address',
   'Nr klienta': 'Customer no.',
@@ -162,6 +161,7 @@ I18N.en = {
   'Data otrzymania zapłaty': 'Date of receipt of payment',
   'Okres sprzedaży': 'Sales period',
   'Waluta': 'Currency',
+  'Dane faktury korygowanej': 'Corrected invoice details',
   'Korygowane faktury': 'Corrected invoices',
   'Typ korekty': 'Correction type',
   'Przyczyna korekty': 'Reason for correction',
@@ -463,7 +463,6 @@ I18N.de = {
   'Podmiot upoważniony': 'Bevollmächtigte Stelle',
   'Podmiot trzeci': 'Dritte Partei',
   '(inny)': '(sonstige)',
-  'Nazwa': 'Name',
   'Adres': 'Anschrift',
   'Adres koresp.': 'Postanschrift',
   'Nr klienta': 'Kundennr.',
@@ -512,6 +511,7 @@ I18N.de = {
   'Data otrzymania zapłaty': 'Datum des Zahlungseingangs',
   'Okres sprzedaży': 'Leistungszeitraum',
   'Waluta': 'Währung',
+  'Dane faktury korygowanej': 'Daten der korrigierten Rechnung',
   'Korygowane faktury': 'Korrigierte Rechnungen',
   'Typ korekty': 'Korrekturart',
   'Przyczyna korekty': 'Korrekturgrund',
@@ -815,7 +815,6 @@ I18N.fr = {
   'Podmiot upoważniony': 'Entité habilitée',
   'Podmiot trzeci': 'Tiers',
   '(inny)': '(autre)',
-  'Nazwa': 'Nom',
   'Adres': 'Adresse',
   'Adres koresp.': 'Adresse postale',
   'Nr klienta': 'N° client',
@@ -864,6 +863,7 @@ I18N.fr = {
   'Data otrzymania zapłaty': 'Date de réception du paiement',
   'Okres sprzedaży': 'Période de vente',
   'Waluta': 'Devise',
+  'Dane faktury korygowanej': 'Données de la facture rectifiée',
   'Korygowane faktury': 'Factures rectifiées',
   'Typ korekty': 'Type de rectification',
   'Przyczyna korekty': 'Motif de la rectification',
@@ -1165,7 +1165,6 @@ I18N.uk = {
   'Podmiot upoważniony': 'Уповноважена особа',
   'Podmiot trzeci': 'Третя сторона',
   '(inny)': '(інше)',
-  'Nazwa': 'Назва',
   'Adres': 'Адреса',
   'Adres koresp.': 'Поштова адреса',
   'Nr klienta': '№ клієнта',
@@ -1214,6 +1213,7 @@ I18N.uk = {
   'Data otrzymania zapłaty': 'Дата отримання оплати',
   'Okres sprzedaży': 'Період продажу',
   'Waluta': 'Валюта',
+  'Dane faktury korygowanej': 'Дані скоригованої фактури',
   'Korygowane faktury': 'Скориговані фактури',
   'Typ korekty': 'Тип коригування',
   'Przyczyna korekty': 'Причина коригування',

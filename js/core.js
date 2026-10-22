@@ -1,5 +1,5 @@
 // ============================================================================
-// core.js - wersja 1.9.4 (rdzeń aplikacji)
+// core.js - wersja 1.9.5 (rdzeń aplikacji)
 // ============================================================================
 
 // ============================================================================
@@ -359,8 +359,8 @@ function countryName(code) {
   }
 }
 
-// Adres w jednej linii: „ul. Kwiatowa 8C/2, 01-101 Warszawa, Polska".
-// Wszędzie tak samo — w bloku podmiotu i po etykiecie („Adres:", „Wysyłka z:").
+// Adres w jednej linii: „ul. Kwiatowa 8C/2, 01-101 Warszawa, Polska" — po etykiecie
+// („Adres koresp.:", „Wysyłka z:"). W bloku podmiotu od v1.9.5 adres w liniach (adresLinie).
 function adresInline(adres) {
   if (!adres) return '';
   return [adres.linia1, adres.linia2, countryName(adres.kodKraju)]
@@ -369,11 +369,27 @@ function adresInline(adres) {
     .join(', ');
 }
 
+// Adres w bloku podmiotu (v1.9.5) — w liniach, jak na fakturach z innych systemów: AdresL1
+// („ul. Kwiatowa 8C/2"), AdresL2 („01-101 Warszawa"), kraj po przecinku na końcu ostatniej
+// linii. Linie wystawcy z XML — nie zgadujemy, gdzie jest kod pocztowy; gdy wystawca wpisał
+// wszystko w AdresL1, jest jedna linia. Zgłoszenie Jakuba: nazwa, ulica, kod i miejscowość,
+// NIP, kontakt — w tej kolejności. Adres po etykiecie zostaje w jednej linii (adresInline).
+function adresLinie(adres) {
+  if (!adres) return [];
+  const linie = [adres.linia1, adres.linia2].map(s => (s || '').trim()).filter(Boolean);
+  const kraj = countryName(adres.kodKraju);
+  if (kraj) {
+    if (linie.length) linie[linie.length - 1] += ', ' + kraj;
+    else linie.push(kraj);
+  }
+  return linie;
+}
+
 // Adres z numerem GLN, gdy wystawca go podał: „ul. X, 00-000 Y, Polska (GLN: 5901234567890)".
-// Dla adresów stojących po etykiecie: korespondencyjnego, podmiotu upoważnionego,
-// miejsc wysyłki, przewoźnika, danych sprzed korekty w FA_RR. Do v1.8.7 GLN z tych
-// miejsc nie trafiał do wizualizacji. W bloku głównym podmiotu GLN ma własną pozycję
-// w siatce danych, więc tam zostaje adresInline.
+// Dla adresów stojących po etykiecie: korespondencyjnego, miejsc wysyłki, przewoźnika.
+// Do v1.8.7 GLN z tych miejsc nie trafiał do wizualizacji. W bloku podmiotu (także
+// upoważnionego i danych sprzed korekty w FA_RR) adres stoi w liniach (adresLinie),
+// a GLN ma własną pozycję.
 function adresZGln(adres) {
   if (!adres) return '';
   const tekst = adresInline(adres);

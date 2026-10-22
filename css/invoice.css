@@ -1,4 +1,4 @@
-/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.4 (2026-10-17) ===== */
+/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.5 (2026-10-22) ===== */
 /* Style podglądu faktury HTML oraz drukowania */
 
 /* ===== KONTENER FAKTURY ===== */
@@ -11,6 +11,7 @@
   box-sizing: border-box;
   border-radius: 8px;
   border: 1px solid #e0e7ef;
+  line-height: 1.4;   /* do v1.9.4 1.5 ze strony (style.css) — faktura lekko gęściej (v1.9.5) */
 }
 
 /* Faktura ma stałą szerokość 794 px; w oknie 769–815 px `html { overflow-x: clip }` ucinało
@@ -41,8 +42,9 @@
    20 numer faktury. Wyjątek: kwota do zapłaty (16) — wyróżnienie, jak 12 pt w PDF.
    Do v1.9.2 było 10 rozmiarów w CSS i 7 w stylach w renderer.js; dane podmiotów miały 9–10 px
    (najdrobniejsze, a najczęściej czytane), stopka 11 px (większa od treści). */
-/* Nagłówek — od v1.9.2 układ jak w PDF: rodzaj i numer po lewej, daty i waluta po prawej,
-   pod linią numer KSeF czytelnym krojem, system i data wytworzenia drobnym drukiem. */
+/* Nagłówek — od v1.9.2 układ jak w PDF: rodzaj i numer po lewej, data wystawienia z miejscem
+   po prawej, pod linią numer KSeF czytelnym krojem, system i data wytworzenia drobnym drukiem.
+   Data sprzedaży i waluta od v1.9.5 w „Dane faktury" (w 1.9.2–1.9.4 też po prawej). */
 .invoice-container header {
   display: flex;
   justify-content: space-between;
@@ -66,15 +68,14 @@
 .naglowek-rodzaj { font-size: 13px; font-weight: 600; color: #1a5276; }
 .naglowek-podtytul { font-size: 9px; color: #95a5a6; margin-top: 2px; }
 .naglowek-daty { text-align: right; font-size: 11px; color: #2c3e50; line-height: 1.45; white-space: nowrap; }
-.naglowek-daty .naglowek-waluta { font-size: 9px; color: #7f8c8d; }
-.naglowek-meta { font-size: 9px; color: #7f8c8d; margin-bottom: 10px; }
+.naglowek-meta { font-size: 9px; color: #7f8c8d; margin-bottom: 8px; }
 .naglowek-meta .naglowek-ksef { font-size: 11px; color: #2c3e50; }
 
 .invoice-container h2 {
   font-size: 13px;
-  margin: 0 0 4px 0;
+  margin: 0 0 3px 0;
   border-bottom: 1px solid #bdc3c7;
-  padding-bottom: 4px;
+  padding-bottom: 3px;
   color: #34495e;
   font-weight: 600;
 }
@@ -99,7 +100,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 10px;
-  margin: 5px 0 10px 0;   /* do v1.9.1 15px pod tabelą */
+  margin: 5px 0 8px 0;   /* do v1.9.1 15px pod tabelą, do v1.9.4 10px */
   box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
@@ -162,13 +163,24 @@
 
 /* Strony transakcji — bloki podmiotów w kolumnach według roli (v1.9.2) */
 .strony .podmiot + .podmiot {
-  margin-top: 10px;
+  margin-top: 8px;
 }
+
+/* Identyfikator podatkowy (NIP, VAT UE…) pogrubiony, z odstępem nad i pod spodem (v1.9.5) */
+.podmiot-nip { font-weight: 700; margin: 4px 0; }
+.podmiot-nip em { font-weight: 400; }
+
+/* W bloku podmiotu pod kontaktem: adres korespondencyjny, rola, EORI, GLN (v1.9.5) */
+.podmiot-dalej { margin-top: 3px; }
+.podmiot-dalej + .podmiot-dalej { margin-top: 0; }
+
+/* „Dane faktury" i „Płatność" obok siebie, w kolumnach stron transakcji (v1.9.5) */
+.dane-platnosc { margin-top: 8px; }
 
 /* Podsumowanie (v1.9.2): tabela VAT, pod nią kwota należności — ta sama szerokość, bez ramki,
    kwoty przy prawej krawędzi tabeli. Ostatni wiersz (należność albo „Do zapłaty" z Rozliczenia)
    wyróżniony. */
-.podsumowanie { margin-bottom: 10px; }
+.podsumowanie { margin-bottom: 8px; }
 
 .invoice-container .podsumowanie .vat-summary { margin-bottom: 4px; }
 
@@ -633,10 +645,15 @@
   margin-right: 2px;
 }
 
+/* E-mail i telefon jako całość: gdy się nie mieszczą obok siebie, telefon przechodzi do nowej
+   linii (flex-wrap), a długi e-mail łamie się dopiero, gdy jest szerszy od kolumny. Do v1.9.4
+   `white-space: nowrap` — bardzo długi e-mail wychodził poza krawędź faktury (zgłoszenie
+   Jakuba z testów 1.9.5). */
 .podmiot-kontakt span {
   display: inline-flex;
   align-items: center;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Pary etykieta–wartość (v1.9.3) — dolne sekcje, dane faktury, płatność; jak pdfKvTable w PDF:
@@ -658,7 +675,7 @@
 .tekst-xml { white-space: pre-line; }
 
 /* Dolne sekcje (v1.9.3) — nagłówek jak w górnej części, bez ramek wokół faktów */
-.sekcja { margin-top: 10px; font-size: 11px; }
+.sekcja { margin-top: 8px; font-size: 11px; }   /* do v1.9.4 10px */
 .sekcja h3 { font-size: 11px; font-weight: 600; color: #2c3e50; margin: 6px 0 2px; }
 .sekcja p { margin: 2px 0; }
 
@@ -678,13 +695,6 @@
 .no-break {
   page-break-inside: avoid !important;
   break-inside: avoid !important;
-}
-
-/* Dla mniejszych ekranów pozwól na zawijanie */
-@media (max-width: 768px) {
-  .podmiot-kontakt span {
-    white-space: normal;
-  }
 }
 
 /* ===== STYLE DRUKOWANIA - TYLKO FAKTURA! ===== */
