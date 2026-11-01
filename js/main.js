@@ -1,5 +1,5 @@
 // ============================================================================
-// main.js - wersja 1.9.5 (generowanie PDF i obsługa zdarzeń)
+// main.js - wersja 1.9.6 (generowanie PDF i obsługa zdarzeń)
 // ============================================================================
 // Zakładamy, że core.js, utils.js i renderer.js są załadowane przed main.js
 

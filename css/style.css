@@ -1,4 +1,4 @@
-﻿/* ===== KSeFeusz.pl - style.css - wersja 1.9.5 (2026-10-22) ===== */
+﻿/* ===== KSeFeusz.pl - style.css - wersja 1.9.6 (2026-11-01) ===== */
 
 .upload-area.hidden {
   display: none;
@@ -354,6 +354,15 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 }
 .faq-item.open .faq-a { max-height: 600px; padding: 0 4px 20px; }
 .faq-contact-link { color: var(--accent); font-weight: 500; }
+
+/* Wzmianka o Zamaż PDF pod FAQ (v1.9.6): informacja, nie baner. Czcionka i kolory strony, bez ramki
+   i tła; od pytań oddziela ją linia pod ostatnim z nich. Z drugiej aplikacji tylko mała ikona. */
+.zamaz-info { max-width: 720px; margin: 32px auto 0; padding: 0 4px; display: flex; align-items: flex-start; gap: 14px; }
+.zamaz-ikona { flex-shrink: 0; margin-top: 3px; }
+.zamaz-info p { font-size: 14px; color: var(--text-muted); line-height: 1.6; }
+.zamaz-info strong { font-size: 15px; font-weight: 600; color: var(--brand-ink); }
+.zamaz-info a { color: var(--accent); font-weight: 500; }
+.zamaz-info a:hover { color: var(--accent-hover); }
 .upload-hint { font-size: 12.5px; color: var(--text-faint); margin-top: -12px; margin-bottom: 16px; }
 .upload-hint a { color: var(--accent); }
 
