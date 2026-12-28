@@ -21,7 +21,7 @@ Postaram się odpowiedzieć w ciągu 48 godzin i informować o postępach napraw
 KSeFeusz.pl to aplikacja działająca **wyłącznie po stronie przeglądarki**:
 
 - Żadne pliki XML ani dane faktur nie są wysyłane na zewnętrzne serwery
-- Jedyne zewnętrzne żądanie sieciowe (na żądanie użytkownika) to weryfikacja rachunku bankowego w API Ministerstwa Finansów (`wl-api.mf.gov.pl`)
+- Jedyne zewnętrzne żądanie sieciowe (na żądanie użytkownika) to weryfikacja rachunku bankowego w API Ministerstwa Finansów (`wykazpodatnikowvat.mf.gov.pl`)
 - Aplikacja nie używa cookies, localStorage ani żadnego mechanizmu przechowywania danych
 
 Szczególnie istotne obszary: bezpieczne przetwarzanie XML (parser DOM przeglądarki, bez eval), poprawne sanitizowanie danych wyświetlanych w HTML.

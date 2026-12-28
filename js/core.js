@@ -1,5 +1,5 @@
 // ============================================================================
-// core.js - wersja 1.9.6 (rdzeń aplikacji)
+// core.js - wersja 1.9.7 (rdzeń aplikacji)
 // ============================================================================
 
 // ============================================================================
@@ -395,6 +395,36 @@ function adresZGln(adres) {
   const tekst = adresInline(adres);
   if (!adres.gln) return tekst;
   return tekst ? `${tekst} (GLN: ${adres.gln})` : `GLN: ${adres.gln}`;
+}
+
+// Adres rozdzielony na pola formularza przelewu (v1.9.7) — tylko dla boksu „Dane do przelewu".
+// Na fakturze zostają linie wystawcy (adresLinie). AdresL1/AdresL2 to wolny tekst, więc
+// dzielimy wyłącznie adres polski, w którym kod 00-000 występuje dokładnie raz, a układ to
+// „ulica, kod miejscowość" albo „kod miejscowość, ulica". W każdym innym przypadku null:
+// boks pokazuje adres w całości, nie zgadujemy.
+function podzielAdres(adres) {
+  if (!adres || (adres.kodKraju || '').toUpperCase() !== 'PL') return null;
+  const tekst = [adres.linia1, adres.linia2].filter(Boolean).join(', ')
+    .replace(/\s*\n\s*/g, ', ')
+    .replace(/[\s,]+(Polska|Poland|PL)[\s.]*$/i, '')
+    .trim();
+  if ((tekst.match(/(^|[^\d-])\d{2}-\d{3}(?![\d-])/g) || []).length !== 1) return null;
+
+  // Miejscowość bez cyfr, poza numerem urzędu pocztowego na końcu („Kraków 1")
+  const MIEJSCOWOSC = "(\\p{L}[\\p{L} .()'’-]*(?: \\d{1,2})?)";
+  let ulica, kod, miejscowosc;
+  let m = tekst.match(new RegExp('^(.+?)[\\s,;]+(\\d{2}-\\d{3})\\s*' + MIEJSCOWOSC + '$', 'u'));
+  if (m) {
+    [, ulica, kod, miejscowosc] = m;
+  } else {
+    m = tekst.match(new RegExp('^(\\d{2}-\\d{3})\\s*' + MIEJSCOWOSC + '\\s*[,;]\\s*(.+)$', 'u'));
+    if (!m) return null;
+    [, kod, miejscowosc, ulica] = m;
+    if (!/\d/.test(ulica)) return null;   // bez numeru to raczej województwo niż ulica
+  }
+  // „00-001 Warszawa ul. Polna" bez przecinka — nie wiadomo, gdzie kończy się miejscowość
+  if (/(^|\s)(ul|al|os|pl)\./i.test(miejscowosc)) return null;
+  return { ulica: ulica.trim(), kod, miejscowosc: miejscowosc.trim() };
 }
 
 function isValidUUID(uuid) {

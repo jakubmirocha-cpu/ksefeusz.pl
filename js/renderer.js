@@ -1,5 +1,5 @@
 // ============================================================================
-// renderer.js - wersja 1.9.6 (renderowanie HTML faktury)
+// renderer.js - wersja 1.9.7 (renderowanie HTML faktury)
 // ============================================================================
 // Zakładamy, że core.js i utils.js są załadowane przed renderer.js
 
@@ -1600,12 +1600,23 @@ function kwotaDoPrzelewu(naleznosc, platnosc, rozliczenie) {
   return { kwota: naleznosc, nota: null };
 }
 
+// Tytuł przelewu (v1.9.7): numer KSeF, gdy go znamy — z nazwy pliku albo wpisany w belce,
+// zawsze z poprawną sumą kontrolną. Od 1 stycznia 2027 r. czynny podatnik VAT podaje go przy
+// zapłacie za fakturę innego czynnego podatnika (art. 108g ustawy o VAT). Bez numeru zostaje
+// numer faktury, a boks mówi, gdzie wpisać numer KSeF. Ta sama wartość idzie do schowka
+// i do kodu QR. FA_RR tej funkcji nie używa: obowiązek nie obejmuje faktur VAT RR.
+function tytulPrzelewu(fileName, nrFaktury) {
+  const ksef = numerKSeFZPliku(fileName);
+  return ksef.poprawny ? { tytul: ksef.numer, ksef: true } : { tytul: nrFaktury || '', ksef: false };
+}
+
 // opts pozwala obsłużyć FA_RR, gdzie te same dane leżą gdzie indziej:
 //   rachunki      — w RR przelew idzie na RachunekBankowy1 (rachunek rolnika)
 //   formaPrzelewu — w RR "1" znaczy przelew, w FA(3) "1" to gotówka (kolizja numeracji)
 //   amount        — kwota z kwotaDoPrzelewu()
 //   nota          — rozbicie kwoty z kwotaDoPrzelewu(), gdy faktura jest zapłacona w części
 //   whiteList     — w RR wyłączona (uzasadnienie przy wywołaniu w renderRR)
+//   tytul         — wynik tytulPrzelewu(); w RR brak, tytułem jest numer faktury
 // UWAGA: funkcja dostaje dane SUROWE, nie po escDeep() — wartości idą stąd także do
 // schowka (data-copy) i do kodu QR. Każde wstawienie do HTML musi przejść przez escAttr.
 // Kwota VAT do komunikatu przelewu MPP — VAT w złotych: P_14_1…P_14_4 (bez P_14_5,
@@ -1636,7 +1647,8 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
   if (!(parseFloat(amount) > 0)) return null;
 
   const currency = faData.kodWaluty || "PLN";
-  const title = faData.nrFaktury || "";
+  const nrFaktury = faData.nrFaktury || "";
+  const title = opts.tytul ? opts.tytul.tytul : nrFaktury;
   const recipientName = p1Data?.nazwa || "";
   const nip = p1Data?.nip || "";
   const adres = p1Data?.adres || null;
@@ -1694,7 +1706,12 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
   }
 
   let adresHtml = '';
-  if (adres && (adres.linia1 || adres.linia2)) {
+  const czesci = podzielAdres(adres);
+  if (czesci) {
+    adresHtml = copyRow('Ulica i numer', escAttr(czesci.ulica), czesci.ulica)
+      + copyRow('Kod pocztowy', escAttr(czesci.kod), czesci.kod)
+      + copyRow('Miejscowość', escAttr(czesci.miejscowosc), czesci.miejscowosc);
+  } else if (adres && (adres.linia1 || adres.linia2)) {
     const adresDisplay = [adres.linia1, adres.linia2].filter(Boolean).map(l => escAttr(l)).join('<br>');
     const adresCopy = [adres.linia1, adres.linia2].filter(Boolean).join('\n');
     adresHtml = copyRow('Adres', adresDisplay, adresCopy);
@@ -1718,6 +1735,17 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
     ? copyRow(isPLN ? 'Kwota VAT' : 'Kwota VAT (PLN)', `${formatPrice(mpp.kwotaVat)}&nbsp;PLN`, String(mpp.kwotaVat).replace('.', ','))
     : '';
 
+  // Pod tytułem: skąd wziąć numer KSeF, gdy go nie ma, a przy MPP — gdzie go wpisać.
+  // Numer faktury ma własny wiersz tylko wtedy, gdy nie jest tytułem.
+  let tytulNotaHtml = '';
+  let nrFakturyHtml = '';
+  if (opts.tytul && opts.tytul.ksef) {
+    if (mpp) tytulNotaHtml = '<div class="payment-title-note">W formularzu przelewu MPP wpisz ten numer w pole numeru faktury.</div>';
+    if (nrFaktury) nrFakturyHtml = copyRow('Numer faktury', escAttr(nrFaktury), nrFaktury);
+  } else if (opts.tytul) {
+    tytulNotaHtml = `<div class="payment-title-note">Nazwa pliku nie zawiera poprawnego numeru KSeF. Wpisz go w polu „Numer KSeF” nad fakturą, a trafi do tytułu${isPLN && !mpp ? ' i kodu QR' : ''}. Od 1 stycznia 2027 r. czynni podatnicy VAT podają go przy zapłacie za fakturę.</div>`;
+  }
+
   return `<div class="payment-container">
     <button class="payment-toggle-btn" data-action="payment-box">
       <i class="fa fa-university" aria-hidden="true"></i>
@@ -1735,6 +1763,8 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
         ${notaHtml}
         ${kwotaVatHtml}
         ${copyRow('Tytuł przelewu', escAttr(title), title)}
+        ${tytulNotaHtml}
+        ${nrFakturyHtml}
       </div>
       ${qrSection}
     </div>
@@ -1747,7 +1777,9 @@ function addPaymentQR(qrId, amount, nrb, nip, recipientName, title) {
   const digits = nrb.replace(/\s/g, '');
   const grosze = String(Math.round(parseFloat(amount) * 100)).padStart(6, '0');
   const name = recipientName.substring(0, 20);
-  const tit = title.substring(0, 32);
+  // Rekomendacja ZBP przewiduje 32 znaki tytułu, a numer KSeF ma 35. Ucięty byłby błędny,
+  // więc idzie w całości (tak samo robi Fakturownia). Inne tytuły zostają przy 32 znakach.
+  const tit = isValidKSeFNumber(title) ? title : title.substring(0, 32);
   // Format ZBP: NIP|KodKraju|NRB|Kwota|Odbiorca|Tytuł|||
   const qrText = `${nip || ''}|PL|${digits}|${grosze}|${name}|${tit}|||`;
   const canvas = document.createElement('canvas');
@@ -2000,14 +2032,16 @@ function render(xml, fileName, xmlContent) {
   // MPP (adnotacja P_18A = 1): boks prowadzi do przelewu MPP, bez kodu QR ZBP.
   const mpp = adnotacjeData && adnotacjeData.p18a === "1" ? { kwotaVat: kwotaVatMpp(faRaw) } : null;
 
+  const tytul = tytulPrzelewu(fileName, faRaw.nrFaktury);
+
   const paymentQrId = 'pqr-' + Date.now();
-  const paymentHtml = renderPaymentContainerHTML(p1Raw, platnoscRaw, faRaw, paymentQrId, { amount: przelew.kwota, nota: przelew.nota, mpp });
+  const paymentHtml = renderPaymentContainerHTML(p1Raw, platnoscRaw, faRaw, paymentQrId, { amount: przelew.kwota, nota: przelew.nota, mpp, tytul });
   if (paymentHtml) {
     const paymentEl = document.createElement('div');
     paymentEl.innerHTML = paymentHtml;
     document.getElementById("pages").appendChild(paymentEl.firstElementChild);
     if ((faRaw.kodWaluty || 'PLN') === 'PLN' && !mpp) {
-      addPaymentQR(paymentQrId, przelew.kwota || '0', platnoscRaw.rachunki[0].nrRB, p1Raw?.nip || '', p1Raw?.nazwa || '', faRaw.nrFaktury || '');
+      addPaymentQR(paymentQrId, przelew.kwota || '0', platnoscRaw.rachunki[0].nrRB, p1Raw?.nip || '', p1Raw?.nazwa || '', tytul.tytul);
     }
   }
 

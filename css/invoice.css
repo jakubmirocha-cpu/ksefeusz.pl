@@ -1,4 +1,4 @@
-/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.6 (2026-11-01) ===== */
+/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.7 (2026-12-28) ===== */
 /* Style podglądu faktury HTML oraz drukowania */
 
 /* ===== KONTENER FAKTURY ===== */
@@ -531,9 +531,11 @@
 .payment-bl-result.fail    { color: #e74c3c; }
 .payment-bl-result.error   { color: #e67e22; }
 
-/* Rozbicie kwoty pod polem "Kwota" — gdy faktura jest zapłacona w części (v1.8.8).
+/* Rozbicie kwoty pod polem "Kwota" — gdy faktura jest zapłacona w części (v1.8.8),
+   i uwaga o numerze KSeF pod tytułem przelewu (v1.9.7).
    Wcięcie jak .payment-bl-row: tekst stoi pod wartością, nie pod etykietą. */
-.payment-amount-note {
+.payment-amount-note,
+.payment-title-note {
   padding-left: 98px;
   margin-top: -4px;
   margin-bottom: 9px;

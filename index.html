@@ -27,8 +27,8 @@
 <meta name="twitter:image:alt" content="KSeFeusz.pl: zamień fakturę XML w czytelny PDF. Obok fragment faktury korygującej w wizualizacji.">
 
 <link rel="stylesheet" href="css/lib/font-awesome.min.css">
-<link rel="stylesheet" href="css/style.css?v=1.9.6">
-<link rel="stylesheet" href="css/invoice.css?v=1.9.6">
+<link rel="stylesheet" href="css/style.css?v=1.9.7">
+<link rel="stylesheet" href="css/invoice.css?v=1.9.7">
 
 
 <!-- Małe biblioteki potrzebne od razu -->
@@ -345,7 +345,7 @@
             <span>Czy mogę od razu zapłacić fakturę po jej wczytaniu?</span>
             <i class="fas fa-chevron-down faq-chev"></i>
           </button>
-          <div class="faq-a">Tak. Dla faktur przelewowych pod wizualizacją pojawia się przycisk <strong>„Pokaż dane do przelewu”</strong>. Po kliknięciu rozwijają się gotowe dane: odbiorca, adres, NIP, numer rachunku, kwota i tytuł, każde pole z przyciskiem „Kopiuj”. Obok wyświetla się kod QR zgodny ze standardem ZBP, który większość aplikacji bankowych odczytuje bezpośrednio (wystarczy zeskanować telefon).<br><br>Pod numerem rachunku znajdziesz też przycisk <strong>„Sprawdź białą listę”</strong>, który w czasie rzeczywistym weryfikuje, czy konto widnieje w rejestrze czynnych podatników VAT Ministerstwa Finansów. To szczególnie ważne przy płatnościach powyżej 15 000 zł: przelew na konto spoza białej listy może pozbawić Cię prawa do odliczenia VAT. Sekcja nie pojawi się, gdy faktura jest już oznaczona jako opłacona lub kwota jest ujemna (korekty).</div>
+          <div class="faq-a">Tak. Dla faktur przelewowych pod wizualizacją pojawia się przycisk <strong>„Pokaż dane do przelewu”</strong>. Po kliknięciu rozwijają się gotowe dane: odbiorca, adres, NIP, numer rachunku, kwota i tytuł, każde pole z przyciskiem „Kopiuj”. Tytułem przelewu jest numer KSeF faktury, który od 1 stycznia 2027 r. czynni podatnicy VAT podają przy zapłacie. Odczytujemy go z nazwy pliku, a gdy go tam nie ma, możesz go wpisać w polu nad fakturą. Obok wyświetla się kod QR zgodny ze standardem ZBP, który większość aplikacji bankowych odczytuje bezpośrednio (wystarczy zeskanować telefon).<br><br>Pod numerem rachunku znajdziesz też przycisk <strong>„Sprawdź białą listę”</strong>, który w czasie rzeczywistym weryfikuje, czy konto widnieje w rejestrze czynnych podatników VAT Ministerstwa Finansów. To szczególnie ważne przy płatnościach powyżej 15 000 zł: przelew na konto spoza białej listy może pozbawić Cię prawa do odliczenia VAT. Sekcja nie pojawi się, gdy faktura jest już oznaczona jako opłacona lub kwota jest ujemna (korekty).</div>
         </div>
         <div class="faq-item">
           <button class="faq-q" data-action="faq">
@@ -468,7 +468,7 @@
         <label for="ksefNumInput"><i class="fas fa-hashtag"></i> Numer KSeF</label>
         <input type="text" id="ksefNumInput" class="ksef-num-input" data-change="ksef-numer" maxlength="40" spellcheck="false" autocomplete="off" placeholder="np. 5265877635-20260115-010040741B3E-46">
         <span id="ksefNumMsg" class="ksef-num-msg" role="status"></span>
-        <span class="ksef-num-hint">Nazwa pliku nie zawiera numeru KSeF. Otwórz link weryfikacyjny pod kodem QR — strona MF pokaże numer. Skopiuj go tutaj i naciśnij Enter: trafi do nagłówka, pod kod QR i do PDF.</span>
+        <span class="ksef-num-hint">Nazwa pliku nie zawiera numeru KSeF. Otwórz link weryfikacyjny pod kodem QR — strona MF pokaże numer. Skopiuj go tutaj i naciśnij Enter: trafi do nagłówka, pod kod QR i do PDF, a poza fakturami VAT RR także do tytułu przelewu.</span>
       </div>
     </div>
 
@@ -757,14 +757,14 @@
 
 <!-- Nasze skrypty -->
 <!-- i18n.js PRZED core.js — core/renderer/main wołają t() ze słownika -->
-<script src="js/i18n.js?v=1.9.6"></script>
-<script src="js/core.js?v=1.9.6"></script>
-<script src="js/utils.js?v=1.9.6"></script>
-<script src="js/renderer.js?v=1.9.6"></script>
-<script src="js/main.js?v=1.9.6"></script>
-<script src="js/upo.js?v=1.9.6"></script>
+<script src="js/i18n.js?v=1.9.7"></script>
+<script src="js/core.js?v=1.9.7"></script>
+<script src="js/utils.js?v=1.9.7"></script>
+<script src="js/renderer.js?v=1.9.7"></script>
+<script src="js/main.js?v=1.9.7"></script>
+<script src="js/upo.js?v=1.9.7"></script>
 <!-- ui.js NA KOŃCU — obsługa przycisków strony; woła funkcje ze wszystkich plików wyżej -->
-<script src="js/ui.js?v=1.9.6"></script>
+<script src="js/ui.js?v=1.9.7"></script>
 
 </body>
 </html>

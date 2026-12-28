@@ -68,7 +68,7 @@ RewriteRule ^index\.html$ https://ksefeusz.pl/ [R=301,L]
     #    blob:, a ta karta dziedziczy politykę strony. Chrome/Edge pokazują PDF
     #    także przy object-src 'none' (sprawdzone); blob: zostaje dla Firefoksa
     #    i Safari, w których tego nie sprawdzono
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://wl-api.mf.gov.pl; object-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://wykazpodatnikowvat.mf.gov.pl; object-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 </IfModule>
 
 # Kompresja gzip

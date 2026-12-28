@@ -1,8 +1,8 @@
 // ============================================================================
-// utils.js - wersja 1.9.6 (pomocnicze funkcje UI i nawigacji)
+// utils.js - wersja 1.9.7 (pomocnicze funkcje UI i nawigacji)
 // ============================================================================
-const APP_VERSION = '1.9.6';
-const BUILD_DATE = '2026-11-01';
+const APP_VERSION = '1.9.7';
+const BUILD_DATE = '2026-12-28';
 
 // ============================================================================
 // STAŁE GLOBALNE (UI)
@@ -247,7 +247,9 @@ function checkWhiteList(btn, nip, nrb) {
   resultEl.className = 'payment-bl-result loading';
 
   const today = new Date().toISOString().slice(0, 10);
-  const url = `https://wl-api.mf.gov.pl/api/check/nip/${encodeURIComponent(nip)}/bank-account/${encodeURIComponent(nrb)}?date=${today}`;
+  // Adres API od 15.10.2026; dawny wl-api.mf.gov.pl MF wyłączyło w grudniu 2026 (v1.9.7).
+  // Ten sam serwer musi stać w connect-src w .htaccess.
+  const url = `https://wykazpodatnikowvat.mf.gov.pl/api/check/nip/${encodeURIComponent(nip)}/bank-account/${encodeURIComponent(nrb)}?date=${today}`;
 
   fetch(url)
     .then(r => {

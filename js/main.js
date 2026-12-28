@@ -1,5 +1,5 @@
 // ============================================================================
-// main.js - wersja 1.9.6 (generowanie PDF i obsługa zdarzeń)
+// main.js - wersja 1.9.7 (generowanie PDF i obsługa zdarzeń)
 // ============================================================================
 // Zakładamy, że core.js, utils.js i renderer.js są załadowane przed main.js
 
@@ -1274,6 +1274,7 @@ function changeInvoiceLang(code) {
 function przerysujPodglad() {
   const rdToggle = document.getElementById('rowDetailsToggle');
   const rdWasChecked = rdToggle ? rdToggle.checked : false;
+  const boksOtwarty = !!document.querySelector('#pages .payment-box.open');
   const scrollY = window.scrollY;
   const aktywny = document.querySelector('.panel.active');
   const zakladka = aktywny ? aktywny.id.replace(/^panel-/, '') : 'faktura';
@@ -1284,6 +1285,10 @@ function przerysujPodglad() {
     rdToggle.checked = true;
     toggleRowDetails(false);
   }
+  // „Dane do przelewu" zostają rozwinięte (v1.9.7): numer KSeF wpisuje się właśnie po to,
+  // żeby trafił do tytułu przelewu.
+  const boksBtn = boksOtwarty && document.querySelector('#pages .payment-toggle-btn');
+  if (boksBtn) togglePaymentBox(boksBtn);
   if (zakladka !== 'faktura') switchTab(zakladka);
   window.scrollTo(0, scrollY);
 }
