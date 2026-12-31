@@ -1,5 +1,5 @@
 // ============================================================================
-// main.js - wersja 1.9.7 (generowanie PDF i obsługa zdarzeń)
+// main.js - wersja 1.9.8 (generowanie PDF i obsługa zdarzeń)
 // ============================================================================
 // Zakładamy, że core.js, utils.js i renderer.js są załadowane przed main.js
 
@@ -195,12 +195,14 @@ function pdfPodsumowanie(faData, platnosc, rozliczenie) {
     });
     if (k.stan.length) kolumna.push({ text: k.stan.join('  ·  '), fontSize: 7.5, color: '#555555', alignment: 'right', margin: [0, 2, 5, 0] });
   }
+  const zPln = vatSummaryHasPln(faData);
+  const zapas = pdfZapasNaKwoty(Object.values(faData.vatSummary), zPln ? 4 : 3);
   // Z kolumną "VAT w PLN" tabela ma pięć kolumn — przy 45% szerokości kolumna z nazwą
   // kategorii zostałaby ściśnięta do kilku znaków.
   return {
     columns: [
       { width: '*', text: '' },
-      { width: vatSummaryHasPln(faData) ? '58%' : '45%', stack: kolumna }
+      { width: Math.min(545, 545 * (zPln ? 0.58 : 0.45) + zapas), stack: kolumna }
     ],
     unbreakable: true,
     margin: [0, 0, 0, 10]   // do v1.9.4 12 pt
@@ -238,7 +240,8 @@ function pdfKvTable(rows) {
     table: {
       widths: ['auto', '*'],
       body: rows.map(([label, value]) => [
-        { text: label, color: '#555555', noWrap: true },
+        // bardzo długa etykieta (klucz z XML ma do 256 znaków) może się złamać (v1.9.8)
+        { text: label, color: '#555555', noWrap: String(label).length <= 45 },
         typeof value === 'string' ? { text: value } : value
       ])
     },
@@ -592,6 +595,70 @@ function pdfSectionHeader(title, topMargin) {
 // z nim mniejsze odstępy pod nagłówkiem sekcji, między blokami podmiotów i pod kwotą.
 const PDF_ODSTEP = 5;
 
+// Długie ciągi bez spacji w treści PDF (v1.9.8) — odpowiednik wstawMiejscaLamania w renderer.js.
+// Tekst jako tablica kawałków: pdfmake liczy najmniejszą szerokość kolumny z najdłuższego
+// kawałka, a linię i tak wypełnia do końca (kawałki jednego słowa trzyma razem).
+// Węzłów z noWrap nie ruszamy. Zmienia definicję dokumentu w miejscu.
+function pdfLamDlugieCiagi(n) {
+  if (typeof n === 'string') {
+    const kawalki = podzielDlugieCiagi(n);
+    return kawalki ? { text: kawalki } : n;
+  }
+  if (Array.isArray(n)) {
+    n.forEach((x, i) => { n[i] = pdfLamDlugieCiagi(x); });
+    return n;
+  }
+  if (!n || typeof n !== 'object' || n.noWrap) return n;
+  if (typeof n.text === 'string') {
+    n.text = podzielDlugieCiagi(n.text) || n.text;
+  } else if (Array.isArray(n.text)) {
+    // fragmenty z własnym stylem: każdy kawałek dostaje styl swojego fragmentu
+    n.text = n.text.flatMap(f => {
+      const tekst = typeof f === 'string' ? f : (f && !f.noWrap && typeof f.text === 'string' ? f.text : null);
+      const kawalki = tekst === null ? null : podzielDlugieCiagi(tekst);
+      if (!kawalki) return [f];
+      return kawalki.map(k => typeof f === 'string' ? k : Object.assign({}, f, { text: k }));
+    });
+  }
+  if (n.stack) pdfLamDlugieCiagi(n.stack);
+  if (n.columns) pdfLamDlugieCiagi(n.columns);
+  if (n.table) n.table.body.forEach(pdfLamDlugieCiagi);
+  return n;
+}
+
+// Kolumna z kwotami w tabeli podsumowania: stała szerokość, ale nie mniejsza niż kwota w jednej
+// linii (v1.9.8; do v1.9.7 sztywne 45 pt i kwoty od 10 mln łamały się na dwie linie).
+function pdfKolumnaKwoty(szerokosc) {
+  return { width: szerokosc, elasticWidth: true };
+}
+
+// O ile punktów poszerzyć tabelę podsumowania przy dużych kwotach, żeby kolumna z nazwą
+// kategorii nie została ściśnięta. „999 999,99" (10 znaków) mieści się w stałej szerokości.
+function pdfZapasNaKwoty(kwoty, ileKolumn, pktNaZnak = 4.8) {
+  const najdluzsza = Math.max(...kwoty.map(k => formatPrice(k, true).length));
+  return Math.max(0, najdluzsza - 10) * pktNaZnak * ileKolumn;
+}
+
+// Pismo tabeli z wieloma kolumnami liczb i kodów (v1.9.8): kwot nie łamiemy, więc gdy najdłuższe
+// słowa kolumn razem nie zmieszczą się obok opisu, tabela dostaje mniejsze pismo.
+// od — numer pierwszej kolumny po opisie; zwraca rozmiar podstawowy albo o 1–2 pt mniejszy.
+function pdfPismoTabeli(body, od, podstawowy, odstep = 8) {
+  // szerokość znaku w Roboto jako część rozmiaru pisma: wielkie litery, odstępy i przecinki, reszta
+  const szer = x => Array.from(x).reduce((a, z) => a + (/[A-ZĄĆĘŁŃÓŚŹŻ%@]/.test(z) ? 0.68 : /[\u00a0.,:;|]/.test(z) ? 0.26 : 0.57), 0);
+  const slowo = kom => {
+    const t = kom && typeof kom === 'object' ? kom.text : kom;
+    if (typeof t !== 'string') return 0;
+    // twarda spacja (separator tysięcy) nie dzieli słowa; długie ciągi idą po KAWALEK_CIAGU
+    return Math.max(...t.split(/[ \n-]/).map(x => szer(x.length > DLUGI_CIAG ? x.slice(0, KAWALEK_CIAGU) : x)));
+  };
+  let szerokosc = 0;
+  for (let k = od; k < body[0].length; k++) szerokosc += Math.max(...body.map(w => slowo(w[k])));
+  // miejsce na te kolumny: strona bez marginesów, opisu (min. 60 pt) i odstępów (odstep na kolumnę)
+  const miejsce = 545 - 60 - odstep * body[0].length;
+  for (const pismo of [podstawowy, podstawowy - 1]) if (szerokosc * pismo <= miejsce) return pismo;
+  return podstawowy - 2;
+}
+
 function pdfBox(content, breakable) {
   const items = Array.isArray(content) ? content : [content];
   const box = {
@@ -794,7 +861,7 @@ function pdfVatSummary(faData) {
 
   return {
     table: {
-      widths: czyKolumnaW ? ['*', 45, 45, 50, 45] : ['*', 45, 45, 45],
+      widths: ['*'].concat((czyKolumnaW ? [45, 45, 50, 45] : [45, 45, 45]).map(pdfKolumnaKwoty)),
       body: body
     },
     layout: {
@@ -900,6 +967,7 @@ function pdfRenderZamowienie(zamowienieData) {
   }
 
   content.push({
+    fontSize: pdfPismoTabeli(tableBody, 2, 8, 16),
     table: {
       headerRows: 1,
       dontBreakRows: true,   // wiersz nie dzieli się między strony (v1.9.1)
@@ -1092,7 +1160,7 @@ function generatePdfWithPdfMake(action = 'download') {
     const colWidths = ['auto', '*'].concat(Array(tableBody[0].length - 2).fill('auto'));
     // Bez wierszy nie renderujemy tabeli — same nagłówki kolumn (analogicznie do HTML).
     if (wierszeArray.length > 0) docDefinition.content.push({
-      fontSize: 7,
+      fontSize: pdfPismoTabeli(tableBody, 2, 7),
       // dontBreakRows: wiersz nie dzieli się między strony — do v1.9.0 opis pozycji
       // potrafił zostać na jednej stronie, a kwoty przejść na następną.
       table: { headerRows: 1, dontBreakRows: true, widths: colWidths, body: tableBody },
@@ -1178,7 +1246,7 @@ if (unknownElements.length > 0) {
           stack: [
             { text: t('Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.'), fontSize: 8, margin: [0, 0, 0, 4] },
             { text: t('Link weryfikacyjny') + ':', fontSize: 7, color: '#888888', margin: [0, 0, 0, 1] },
-            { text: qrUrl, fontSize: 6.5, decoration: 'underline', color: '#3498db', link: qrUrl, margin: [0, 0, 0, 0] }
+            { text: qrUrl, fontSize: 6.5, decoration: 'underline', color: '#3498db', link: qrUrl, noWrap: true, margin: [0, 0, 0, 0] }
           ]
         }
       ]
@@ -1203,6 +1271,7 @@ if (unknownElements.length > 0) {
     const pdfFileName = sellerForFilename
       ? `${nrFakturyDoNazwy}_${sellerForFilename}.pdf`
       : `${nrFakturyDoNazwy}.pdf`;
+    pdfLamDlugieCiagi(docDefinition.content);
     if (action === 'print') {
       pdfMake.createPdf(docDefinition).print();
       showSuccess("Wysłano do druku!");
@@ -1945,7 +2014,7 @@ function pdfRRSummary(rrData) {
   }
 
   return {
-    table: { widths: czyKolumnaW ? ['*', 55, 55] : ['*', 55], body: body },
+    table: { widths: ['*'].concat((czyKolumnaW ? [55, 55] : [55]).map(pdfKolumnaKwoty)), body: body },
     layout: {
       hLineWidth: (i, node) => (i === 0 || i === node.table.body.length) ? 0.5 : 0.3,
       vLineWidth: (i, node) => (i === 0 || i === node.table.widths.length) ? 0.5 : 0.3,
@@ -2022,7 +2091,7 @@ function pdfRenderRRDodatkoweOpisy(rrData) {
   const bezWiersza = opisy.filter(o => !o.nrWiersza);
   if (bezWiersza.length > 0) {
     content.push(pdfKvTable(bezWiersza.map(o => [
-      { text: o.klucz + ':', color: '#555555' }, { text: o.wartosc }
+      o.klucz + ':', { text: o.wartosc }
     ])));
   }
 
@@ -2179,7 +2248,7 @@ function generateRRPdfWithPdfMake(action = 'download') {
       const showDiffRows = rrCorrectionDiffRowsAllowed(rrData, wierszeArray);
       const tableBody = pdfRRCreateTableBody(wierszeArray, jestKorekta, showDiffRows);
       docDefinition.content.push({
-        fontSize: 7,
+        fontSize: pdfPismoTabeli(tableBody, 2, 7),
         table: {
           headerRows: 1,
           dontBreakRows: true,   // wiersz nie dzieli się między strony (v1.9.1)
@@ -2261,7 +2330,7 @@ function generateRRPdfWithPdfMake(action = 'download') {
               stack: [
                 { text: 'Zeskanuj kod QR lub kliknij link, aby zweryfikować fakturę w systemie KSeF Ministerstwa Finansów.', fontSize: 8, margin: [0, 0, 0, 4] },
                 { text: 'Link weryfikacyjny:', fontSize: 7, color: '#888888', margin: [0, 0, 0, 1] },
-                { text: qrUrl, fontSize: 6.5, decoration: 'underline', color: '#3498db', link: qrUrl }
+                { text: qrUrl, fontSize: 6.5, decoration: 'underline', color: '#3498db', link: qrUrl, noWrap: true }
               ]
             }
           ]
@@ -2277,6 +2346,7 @@ function generateRRPdfWithPdfMake(action = 'download') {
     const rolnikDoNazwy = sanitizeSellerName(p1Data && p1Data.nazwa);
     const pdfFileName = rolnikDoNazwy ? `${nrDoNazwy}_${rolnikDoNazwy}.pdf` : `${nrDoNazwy}.pdf`;
 
+    pdfLamDlugieCiagi(docDefinition.content);
     if (action === 'print') {
       pdfMake.createPdf(docDefinition).print();
       showSuccess("Wysłano do druku!");

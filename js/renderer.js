@@ -1,5 +1,5 @@
 // ============================================================================
-// renderer.js - wersja 1.9.7 (renderowanie HTML faktury)
+// renderer.js - wersja 1.9.8 (renderowanie HTML faktury)
 // ============================================================================
 // Zakładamy, że core.js i utils.js są załadowane przed renderer.js
 
@@ -756,6 +756,25 @@ function walutaKolumnVat(faData) {
 function komorkaZalacznika(wartosc, typ) {
   const liczba = (typ === 'dec' || typ === 'int') && /^-?\d+(\.\d+)?$/.test(String(wartosc || '').trim());
   return { tekst: liczba ? formatLiczbaXml(wartosc) : (wartosc || '—'), prawo: typ === 'dec' || typ === 'int' };
+}
+
+// Miejsca łamania (<wbr>) w długich ciągach bez spacji w gotowej fakturze (v1.9.8) — odpowiednik
+// pdfLamDlugieCiagi w main.js. Na węzłach tekstowych, bo tu encje HTML są już rozwinięte;
+// <wbr> nie zmienia tekstu ani tego, co się kopiuje.
+function wstawMiejscaLamania(el) {
+  const teksty = [];
+  const it = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = it.nextNode(); n; n = it.nextNode()) teksty.push(n);
+  for (const n of teksty) {
+    const kawalki = podzielDlugieCiagi(n.data);
+    if (!kawalki) continue;
+    const f = document.createDocumentFragment();
+    kawalki.forEach((k, i) => {
+      if (i) f.appendChild(document.createElement('wbr'));
+      f.appendChild(document.createTextNode(k));
+    });
+    n.replaceWith(f);
+  }
 }
 
 function vatSummaryHTML(faData) {
@@ -2017,6 +2036,7 @@ function render(xml, fileName, xmlContent) {
   const container = document.createElement("div");
   container.className = "invoice-container";
   container.innerHTML = containerContent;
+  wstawMiejscaLamania(container);
   document.getElementById("pages").appendChild(container);
 
   if (unknownElements.length === 0 && nipSprzedawcy && faRaw.dataWystawienia) {
@@ -2432,6 +2452,7 @@ function renderRRDokument(xml, fileName, xmlContent) {
   const container = document.createElement("div");
   container.className = "invoice-container";
   container.innerHTML = c;
+  wstawMiejscaLamania(container);
   document.getElementById("pages").appendChild(container);
 
   if (unknownElements.length === 0 && nipWystawcy && rrRaw.dataWystawienia) {

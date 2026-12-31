@@ -1,4 +1,4 @@
-/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.7 (2026-12-28) ===== */
+/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.8 (2026-12-31) ===== */
 /* Style podglądu faktury HTML oraz drukowania */
 
 /* ===== KONTENER FAKTURY ===== */
@@ -67,7 +67,7 @@
 .naglowek-tytul { min-width: 0; }
 .naglowek-rodzaj { font-size: 13px; font-weight: 600; color: #1a5276; }
 .naglowek-podtytul { font-size: 9px; color: #95a5a6; margin-top: 2px; }
-.naglowek-daty { text-align: right; font-size: 11px; color: #2c3e50; line-height: 1.45; white-space: nowrap; }
+.naglowek-daty { text-align: right; font-size: 11px; color: #2c3e50; line-height: 1.45; flex-shrink: 0; max-width: 50%; }
 .naglowek-meta { font-size: 9px; color: #7f8c8d; margin-bottom: 8px; }
 .naglowek-meta .naglowek-ksef { font-size: 11px; color: #2c3e50; }
 
@@ -159,6 +159,11 @@
 
 .invoice-container .vat-summary th:first-child {
   text-align: left;
+}
+
+/* Kwota zawsze w jednej linii (v1.9.8) — kolumna rośnie do kwoty */
+.vat-summary tr:not(:first-child) .right {
+  white-space: nowrap;
 }
 
 /* Strony transakcji — bloki podmiotów w kolumnach według roli (v1.9.2) */
@@ -663,13 +668,13 @@
    końca linii wystawcy (pre-line), jak w generatorze rządowym i w PDF. */
 .kv {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   column-gap: 12px;
   row-gap: 1px;
   font-size: 11px;
 }
 
-.kv-e { color: #666; white-space: nowrap; }
+.kv-e { color: #666; }   /* w jednej linii, dopóki zajmuje najwyżej połowę siatki (.kv) */
 .kv-w { color: #000; white-space: pre-line; overflow-wrap: anywhere; }
 .kv-dopisek { font-size: 9px; color: #666; }
 

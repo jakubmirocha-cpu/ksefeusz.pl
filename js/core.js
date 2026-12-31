@@ -1,5 +1,5 @@
 // ============================================================================
-// core.js - wersja 1.9.7 (rdzeń aplikacji)
+// core.js - wersja 1.9.8 (rdzeń aplikacji)
 // ============================================================================
 
 // ============================================================================
@@ -207,6 +207,32 @@ function escDeep(v) {
 // http(s). Inaczej (javascript:, data:, adres względny) pokazujemy go jako tekst.
 function isHttpUrl(url) {
   return /^https?:\/\//i.test(String(url || ''));
+}
+
+// Długie ciągi bez spacji (v1.9.8). Nazwa pozycji może mieć 512 znaków bez jednego odstępu,
+// a przeglądarka i pdfmake dają kolumnie co najmniej szerokość najdłuższego słowa — tabela
+// wychodziła poza ekran i poza stronę PDF, razem z kolumnami kwot. Ciąg dłuższy niż DLUGI_CIAG
+// dzielimy na kawałki, między którymi linia może się złamać; treść się nie zmienia.
+// Łącznik nie liczy się do ciągu — po nim linia łamie się i tak.
+// Wynik: tablica kawałków (złożone dają ten sam tekst) albo null, gdy nie ma czego dzielić.
+const DLUGI_CIAG = 24;
+const KAWALEK_CIAGU = 10;
+function podzielDlugieCiagi(tekst) {
+  const kawalki = [];
+  let podzielony = false;
+  for (const czesc of String(tekst).split(/([^\s-]+)/)) {
+    if (!czesc) continue;
+    const znaki = Array.from(czesc);   // całe znaki, nie połówki par zastępczych
+    if (znaki.length <= DLUGI_CIAG || /^\s/.test(czesc)) {
+      // zwykły tekst zostaje w jednym kawałku
+      if (kawalki.length && !kawalki[kawalki.length - 1].ciag) kawalki[kawalki.length - 1].t += czesc;
+      else kawalki.push({ t: czesc });
+      continue;
+    }
+    podzielony = true;
+    for (let i = 0; i < znaki.length; i += KAWALEK_CIAGU) kawalki.push({ t: znaki.slice(i, i + KAWALEK_CIAGU).join(''), ciag: true });
+  }
+  return podzielony ? kawalki.map(k => k.t) : null;
 }
 
 function formatPrice(value, forPdf = false) {
