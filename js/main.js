@@ -1,5 +1,5 @@
 // ============================================================================
-// main.js - wersja 1.9.8 (generowanie PDF i obsługa zdarzeń)
+// main.js - wersja 1.9.9 (generowanie PDF i obsługa zdarzeń)
 // ============================================================================
 // Zakładamy, że core.js, utils.js i renderer.js są załadowane przed main.js
 
@@ -469,6 +469,26 @@ function pdfRenderDodatkoweInformacje(faData) {
   return { stack: content, margin: [0, 0, 0, 3] };
 }
 
+// Tabela załącznika ma do 20 kolumn, a pdfmake kolumn nie zwęża poniżej najdłuższego słowa: do
+// v1.9.8 kolumny za prawą krawędzią strony przepadały. Szeroka dostaje mniejsze pismo i odstępy,
+// a gdy to nie wystarczy — słowa dzielone co 6 znaków.
+function pdfTabelaZalacznika(body) {
+  const n = body[0].length;
+  const slowa = szerokoscSlow(body.map(w => w.map(k => k.text)));
+  let pismo = 8, odstep = 4;
+  const miesciSie = () => slowa * pismo + n * (2 * odstep + 1) <= 545;
+  while (!miesciSie() && pismo > 4.5) { pismo -= 0.5; if (pismo <= 7) odstep = 2; if (pismo <= 5.5) odstep = 1; }
+  if (!miesciSie()) body.forEach(w => w.forEach(k => { k.text = k.text.split(/([^\s-]{6})/).filter(Boolean); }));
+  if (pismo < 8) body.forEach(w => w.forEach(k => { k.fontSize = pismo; }));   // także nagłówek (styl tableHeader)
+  const tabela = {
+    // nagłówek powtarza się na kolejnych stronach długiej tabeli (v1.9.9)
+    table: { headerRows: 1, widths: Array(n).fill('auto'), body },
+    margin: [0, 2, 0, 5]
+  };
+  if (odstep < 4) tabela.layout = { paddingLeft: () => odstep, paddingRight: () => odstep };
+  return tabela;
+}
+
 function pdfRenderZalacznik(zalacznikData) {
   if (!zalacznikData || !zalacznikData.bloki || zalacznikData.bloki.length === 0) return null;
 
@@ -514,10 +534,7 @@ function pdfRenderZalacznik(zalacznikData) {
           tableBody.push(tabela.kolumny.map((kol, i) => { const k = komorkaZalacznika(tabela.suma[i], kol.typ); return { text: k.tekst, bold: true, alignment: k.prawo ? 'right' : 'left' }; }));
         }
 
-        content.push({
-          table: { widths: Array(tabela.kolumny.length).fill('auto'), body: tableBody },
-          margin: [0, 2, 0, 5]
-        });
+        content.push(pdfTabelaZalacznika(tableBody));
       }
     }
   }
@@ -643,21 +660,36 @@ function pdfZapasNaKwoty(kwoty, ileKolumn, pktNaZnak = 4.8) {
 // słowa kolumn razem nie zmieszczą się obok opisu, tabela dostaje mniejsze pismo.
 // od — numer pierwszej kolumny po opisie; zwraca rozmiar podstawowy albo o 1–2 pt mniejszy.
 function pdfPismoTabeli(body, od, podstawowy, odstep = 8) {
-  // szerokość znaku w Roboto jako część rozmiaru pisma: wielkie litery, odstępy i przecinki, reszta
-  const szer = x => Array.from(x).reduce((a, z) => a + (/[A-ZĄĆĘŁŃÓŚŹŻ%@]/.test(z) ? 0.68 : /[\u00a0.,:;|]/.test(z) ? 0.26 : 0.57), 0);
-  const slowo = kom => {
-    const t = kom && typeof kom === 'object' ? kom.text : kom;
-    if (typeof t !== 'string') return 0;
-    // twarda spacja (separator tysięcy) nie dzieli słowa; długie ciągi idą po KAWALEK_CIAGU
-    return Math.max(...t.split(/[ \n-]/).map(x => szer(x.length > DLUGI_CIAG ? x.slice(0, KAWALEK_CIAGU) : x)));
-  };
-  let szerokosc = 0;
-  for (let k = od; k < body[0].length; k++) szerokosc += Math.max(...body.map(w => slowo(w[k])));
+  const szerokosc = szerokoscSlow(body.map(w => w.slice(od).map(kom => kom && typeof kom === 'object' ? kom.text : kom)));
   // miejsce na te kolumny: strona bez marginesów, opisu (min. 60 pt) i odstępów (odstep na kolumnę)
   const miejsce = 545 - 60 - odstep * body[0].length;
   for (const pismo of [podstawowy, podstawowy - 1]) if (szerokosc * pismo <= miejsce) return pismo;
   return podstawowy - 2;
 }
+
+// Szacowana wysokość treści w punktach. pdfmake nie podaje wysokości przed złożeniem strony,
+// a blok `unbreakable` wyższy niż strona pomija w całości, bez błędu: do v1.9.8 z PDF-a znikały
+// tak długie załączniki, listy faktur korygowanych, transporty i stopki. Szacunek może być
+// zgrubny, bo próg to około połowy strony (ma ok. 760 pt).
+function pdfSzacujWysokosc(n, szer = 545) {
+  if (n === null || n === undefined) return 0;
+  if (Array.isArray(n)) return n.reduce((s, x) => s + pdfSzacujWysokosc(x, szer), 0);
+  if (typeof n !== 'object') return pdfSzacujWysokosc({ text: n }, szer);
+  const margines = Array.isArray(n.margin) ? n.margin[1] + n.margin[3] : 0;
+  if (n.text !== undefined) {
+    const napis = x => Array.isArray(x) ? x.map(napis).join('') : x && typeof x === 'object' ? napis(x.text) : String(x === null || x === undefined ? '' : x);
+    const pismo = n.fontSize || 8;
+    const linie = napis(n.text).split('\n').reduce((s, l) => s + Math.max(1, Math.ceil(l.length * pismo * 0.55 / szer)), 0);
+    return margines + linie * pismo * 1.2;
+  }
+  if (n.stack) return margines + pdfSzacujWysokosc(n.stack, szer);
+  const najwyzsza = komorki => Math.max(0, ...komorki.map(k => pdfSzacujWysokosc(k, szer / komorki.length)));
+  if (n.columns) return margines + najwyzsza(n.columns);
+  if (n.table) return margines + n.table.body.reduce((s, w) => s + najwyzsza(w) + 3, 0);
+  return margines + (n.fit || 0);
+}
+
+const PDF_MAX_NIEPODZIELNY = 380;
 
 function pdfBox(content, breakable) {
   const items = Array.isArray(content) ? content : [content];
@@ -673,7 +705,7 @@ function pdfBox(content, breakable) {
     },
     margin: [0, 0, 0, PDF_ODSTEP]
   };
-  if (!breakable) box.unbreakable = true;
+  if (!breakable && pdfSzacujWysokosc(items) < PDF_MAX_NIEPODZIELNY) box.unbreakable = true;
   return box;
 }
 
@@ -701,7 +733,7 @@ function pdfTwoBox(leftContent, rightContent, breakable) {
       paddingTop: function() { return 2; },
       paddingBottom: function() { return 3; }
     },
-    unbreakable: !breakable,
+    unbreakable: !breakable && Math.max(pdfSzacujWysokosc(left, COL_W), pdfSzacujWysokosc(right, COL_W)) < PDF_MAX_NIEPODZIELNY,
     margin: [0, 0, 0, PDF_ODSTEP]
   };
 }
@@ -1281,11 +1313,12 @@ if (unknownElements.length > 0) {
       pdfMake.createPdf(docDefinition).download(pdfFileName);
       showSuccess("PDF wygenerowany pomyślnie!");
     }
-    setTimeout(() => document.getElementById("errorMessage").style.display = "none", 3000);
+    return true;
 
   } catch (error) {
     console.error('Błąd generowania PDF:', error);
-    showError('❌ Nie udało się wygenerować PDF');
+    showError('Nie udało się wygenerować PDF');
+    return false;
   } finally {
     pdfBtn.innerHTML = originalText;
     pdfBtn.disabled = false;
@@ -1504,7 +1537,7 @@ function pdfZPliku(xml, xmlContent, fileName, action) {
   currentFileName = fileName;
   numerKSeFWpisany = null;   // numer wpisany w wizualizatorze dotyczy tylko faktury w podglądzie (v1.9.2)
   try {
-    generateAnyPdf(action);
+    return generateAnyPdf(action);
   } finally {
     currentXml = zapis.xml;
     currentXmlContent = zapis.xmlContent;
@@ -1570,7 +1603,7 @@ document.getElementById("fileInputPdf").addEventListener("change", function() {
       const { xml } = loadInvoiceXml(xmlContent);
 
       // plik z tego panelu nie zastępuje faktury z wizualizatora (patrz pdfZPliku)
-      pdfZPliku(xml, xmlContent, fileName, 'download');
+      if (!pdfZPliku(xml, xmlContent, fileName, 'download')) { clearPdfTab(); return; }
 
       statusMsg.textContent = '✅ PDF pobrany. Możesz wczytać kolejną fakturę.';
       setTimeout(() => clearPdfTab(), 3000);
@@ -1597,6 +1630,7 @@ function parseBatchFile(xmlContent, fileName) {
   const { xml, typ } = loadInvoiceXml(xmlContent);
   const fakturaNode = xml.getElementsByTagNameNS(ns, "Faktura")[0];
   const podmiot1 = parsePodmiot(fakturaNode.getElementsByTagNameNS(ns, "Podmiot1")[0], 'podmiot1');
+  const podmiot2 = parsePodmiot(fakturaNode.getElementsByTagNameNS(ns, "Podmiot2")[0], 'podmiot2');
 
   let nrFaktury, rodzajDisplay, kwota, kodWaluty;
   if (typ === 'FA_RR') {
@@ -1619,6 +1653,9 @@ function parseBatchFile(xmlContent, fileName) {
     xmlContent,
     typ,
     fileName: fileName.replace(/\.xml$/i, ""),
+    // Ten sam numer u innego dostawcy to inna faktura. Nabywca też się liczy: w FA_RR to on
+    // wystawia fakturę i nadaje numer. Do v1.9.8 duplikat był rozpoznawany po samym numerze.
+    klucz: JSON.stringify([typ, nrFaktury, ...[podmiot1, podmiot2].map(p => p ? (p.nip || p.nazwa) : '')]),
     nrFaktury: nrFaktury,
     rodzajDisplay: rodzajDisplay,
     // W FA_RR "dostawcą" jest rolnik ryczałtowy — to nadal Podmiot1
@@ -1650,12 +1687,13 @@ function renderBatchTable() {
       <td>${escHtml(entry.dostawca)}</td>
       <td>${formatPrice(entry.kwotaBrutto)} ${escHtml(entry.kodWaluty)}</td>
       <td style="white-space:nowrap;">${
-        !entry.done && !entry.printed
+        !entry.done && !entry.printed && !entry.blad
           ? '<span class="batch-status-chip batch-status-pending">Oczekuje</span>'
           : [
               entry.done    ? '<span class="batch-status-chip batch-status-pdf"><i class="fas fa-file-pdf"></i> PDF pobrany</span>' : '',
-              entry.printed ? '<span class="batch-status-chip batch-status-print"><i class="fas fa-print"></i> Wydrukowany</span>' : ''
-            ].join('<br>')
+              entry.printed ? '<span class="batch-status-chip batch-status-print"><i class="fas fa-print"></i> Wydrukowany</span>' : '',
+              entry.blad    ? '<span class="batch-status-chip batch-status-error"><i class="fas fa-times-circle"></i> Błąd PDF</span>' : ''
+            ].filter(Boolean).join('<br>')
       }</td>
       <td style="white-space:nowrap; display:flex; gap:6px;">
         <button type="button" class="batch-btn-pdf" data-action="batch-pdf" data-index="${i}">
@@ -1677,16 +1715,16 @@ function renderBatchTable() {
 function generateBatchPdf(index) {
   const entry = batchQueue[index];
   if (!entry) return;
-  pdfZPliku(entry.xml, entry.xmlContent, entry.fileName, 'download');
-  batchQueue[index].done = true;
+  entry.blad = !pdfZPliku(entry.xml, entry.xmlContent, entry.fileName, 'download');
+  if (!entry.blad) entry.done = true;
   renderBatchTable();
 }
 
 function printBatchPdf(index) {
   const entry = batchQueue[index];
   if (!entry) return;
-  pdfZPliku(entry.xml, entry.xmlContent, entry.fileName, 'print');
-  batchQueue[index].printed = true;
+  entry.blad = !pdfZPliku(entry.xml, entry.xmlContent, entry.fileName, 'print');
+  if (!entry.blad) entry.printed = true;
   renderBatchTable();
 }
 
@@ -1701,8 +1739,10 @@ function confirmGenerateAll() {
   document.getElementById('batchModalConfirmBtn').textContent = 'Generuj';
   batchModalConfirmFn = () => {
     closeBatchModal();
-    batchQueue.map((_e, i) => i).filter(i => !batchQueue[i].done).forEach((i, seq) => {
-      setTimeout(() => generateBatchPdf(i), seq * 400);
+    // Wpisy, nie numery: usunięcie pozycji w trakcie przesuwa numerację (do v1.9.8 kolejna
+    // faktura była wtedy pomijana). Usunięta z listy ma indeks -1 i nic się nie dzieje.
+    batchQueue.filter(e => !e.done).forEach((entry, seq) => {
+      setTimeout(() => generateBatchPdf(batchQueue.indexOf(entry)), seq * 400);
     });
   };
   document.getElementById('batchModalOverlay').style.display = 'flex';
@@ -1755,17 +1795,30 @@ document.getElementById('fileInputBatch').addEventListener('change', function() 
   let errors = [];
   let loaded = 0;
 
+  // Po ostatnim pliku, także odrzuconym: komunikat i lista. Komunikat zostaje dłużej,
+  // bo mówi, których faktur nie ma na liście.
+  const plikGotowy = () => {
+    loaded++;
+    if (loaded < files.length) return;
+    if (errors.length) showError(errors.join('\n'), 20000);
+    if (batchQueue.length > 0) {
+      document.getElementById('batchUploadArea').style.display = 'none';
+      document.getElementById('batchPanel').style.display = 'block';
+    }
+    renderBatchTable();
+  };
+
   files.forEach(f => {
     if (!f.name.toLowerCase().endsWith('.xml')) {
       errors.push(`${f.name}: nieprawidłowy format`);
-      loaded++;
+      plikGotowy();
       return;
     }
     const reader = new FileReader();
     reader.onload = function(e) {
       try {
         const entry = parseBatchFile(e.target.result, f.name);
-        const duplicate = batchQueue.find(e => e.nrFaktury === entry.nrFaktury);
+        const duplicate = batchQueue.find(e => e.klucz === entry.klucz);
         if (duplicate) {
           errors.push(`${f.name}: faktura ${entry.nrFaktury} już jest na liście — pominięto`);
         } else {
@@ -1774,20 +1827,11 @@ document.getElementById('fileInputBatch').addEventListener('change', function() 
       } catch (err) {
         errors.push(`${f.name}: ${err.message}`);
       }
-      loaded++;
-      if (loaded === files.length) {
-        if (errors.length) showError(errors.join('\n'));
-        if (batchQueue.length > 0) {
-          document.getElementById('batchUploadArea').style.display = 'none';
-          document.getElementById('batchPanel').style.display = 'block';
-        }
-        renderBatchTable();
-      }
+      plikGotowy();
     };
     reader.onerror = function() {
       errors.push(`${f.name}: nie można odczytać pliku`);
-      loaded++;
-      if (loaded === files.length && errors.length) showError(errors.join('\n'));
+      plikGotowy();
     };
 
     reader.readAsText(f);
@@ -2356,11 +2400,12 @@ function generateRRPdfWithPdfMake(action = 'download') {
       pdfMake.createPdf(docDefinition).download(pdfFileName);
       showSuccess("PDF wygenerowany pomyślnie!");
     }
-    setTimeout(() => { const e = document.getElementById("errorMessage"); if (e) e.style.display = "none"; }, 3000);
+    return true;
 
   } catch (error) {
     console.error('Błąd generowania PDF (FA_RR):', error);
-    showError('❌ Nie udało się wygenerować PDF');
+    showError('Nie udało się wygenerować PDF');
+    return false;
   } finally {
     setInvoiceLang(poprzedniJezyk);
     if (pdfBtn) { pdfBtn.innerHTML = originalText; pdfBtn.disabled = false; }
@@ -2369,10 +2414,10 @@ function generateRRPdfWithPdfMake(action = 'download') {
 
 // Router eksportu PDF — wybiera tor po namespace wczytanego dokumentu.
 // Wołany zamiast generatePdfWithPdfMake wszędzie, gdzie typ nie jest z góry znany.
+// Zwraca false, gdy PDF nie powstał (komunikat pokazuje sam tor).
 function generateAnyPdf(action = 'download') {
   if (currentXml && detectDocType(currentXml) === 'FA_RR') {
-    generateRRPdfWithPdfMake(action);
-  } else {
-    generatePdfWithPdfMake(action);
+    return generateRRPdfWithPdfMake(action);
   }
+  return generatePdfWithPdfMake(action);
 }

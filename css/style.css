@@ -1,4 +1,4 @@
-﻿/* ===== KSeFeusz.pl - style.css - wersja 1.9.8 (2026-12-31) ===== */
+﻿/* ===== KSeFeusz.pl - style.css - wersja 1.9.9 (2026-12-31) ===== */
 
 .upload-area.hidden {
   display: none;
@@ -1016,6 +1016,11 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .batch-status-print {
   color: #1a6b3c;
   background: #e4f5ec;
+}
+
+.batch-status-error {
+  color: #b3261e;
+  background: #fdecea;
 }
 
 .batch-status-done {

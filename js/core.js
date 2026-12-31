@@ -1,5 +1,5 @@
 // ============================================================================
-// core.js - wersja 1.9.8 (rdzeń aplikacji)
+// core.js - wersja 1.9.9 (rdzeń aplikacji)
 // ============================================================================
 
 // ============================================================================
@@ -28,6 +28,13 @@ const LEGACY_INVOICE_SCHEMAS = {
   "http://crd.gov.pl/wzor/2021/11/29/11089/": "FA(1)"
 };
 
+// Faktury PEF (zamówienia publiczne): KSeF przyjmuje je jako PEF (3) i PEF_KOR (3), czyli UBL 2.1.
+// Nie pokazujemy ich, tylko nazywamy wprost — do v1.9.8 komunikat mówił „nie jest dokumentem KSeF".
+const NS_UBL = [
+  "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
+  "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"
+];
+
 // Router typu dokumentu. UWAGA: dla faktur ustawia globalne `ns` jako efekt uboczny.
 // Zwraca 'FA3' | 'FA_RR' | 'UPO' | null
 function detectDocType(xmlDom) {
@@ -46,6 +53,8 @@ function detectDocType(xmlDom) {
 function unsupportedDocMessage(xmlDom) {
   const root = xmlDom && xmlDom.documentElement;
   const uri = root ? (root.namespaceURI || "") : "";
+  if (NS_UBL.includes(uri))
+    return "To faktura w formacie PEF (UBL), używanym w zamówieniach publicznych. KSeFeusz jeszcze jej nie obsługuje. Potrzebujesz tego? Napisz na kontakt@ksefeusz.pl.";
   const legacy = LEGACY_INVOICE_SCHEMAS[uri];
   if (legacy) return "Plik jest fakturą " + legacy + ". KSeFeusz obsługuje faktury FA(3) i VAT RR.";
   if (root && root.localName === "Faktura")

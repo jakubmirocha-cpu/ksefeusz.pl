@@ -1,7 +1,7 @@
 // ============================================================================
-// utils.js - wersja 1.9.8 (pomocnicze funkcje UI i nawigacji)
+// utils.js - wersja 1.9.9 (pomocnicze funkcje UI i nawigacji)
 // ============================================================================
-const APP_VERSION = '1.9.8';
+const APP_VERSION = '1.9.9';
 const BUILD_DATE = '2026-12-31';
 
 // ============================================================================
@@ -20,12 +20,16 @@ let numerKSeFWpisany = null;
 // POMOCNICZE FUNKCJE UI
 // ============================================================================
 
-function showError(msg) {
+// Jeden licznik dla wszystkich komunikatów: licznik poprzedniego nie chowa następnego.
+let komunikatTimer = null;
+
+function showError(msg, ms = 5000) {
   const errorDiv = document.getElementById("errorMessage");
   errorDiv.style.display = "block";
   errorDiv.className = "error-message error";
   errorDiv.textContent = "❌ " + msg;
-  setTimeout(() => { errorDiv.style.display = "none"; }, 5000);
+  clearTimeout(komunikatTimer);
+  komunikatTimer = setTimeout(() => { errorDiv.style.display = "none"; }, ms);
 }
 
 function showSuccess(msg) {
@@ -33,7 +37,8 @@ function showSuccess(msg) {
   errorDiv.style.display = "block";
   errorDiv.className = "error-message success";
   errorDiv.textContent = "✅ " + msg;
-  setTimeout(() => { errorDiv.style.display = "none"; }, 5000);
+  clearTimeout(komunikatTimer);
+  komunikatTimer = setTimeout(() => { errorDiv.style.display = "none"; }, 3000);
 }
 
 function showLoading() {

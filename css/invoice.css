@@ -1,4 +1,4 @@
-/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.8 (2026-12-31) ===== */
+/* ===== KSeFeusz.pl - invoice.css - wersja 1.9.9 (2026-12-31) ===== */
 /* Style podglądu faktury HTML oraz drukowania */
 
 /* ===== KONTENER FAKTURY ===== */
@@ -240,6 +240,17 @@
 .zalacznik-tabela td {
   border: 1px solid #bdc3c7;
   padding: 4px;
+}
+
+/* Tabela szersza od faktury (v1.9.9): ciaśniej, a gdy trzeba, słowa łamią się w środku */
+.zalacznik-tabela.szeroka {
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.zalacznik-tabela.szeroka th,
+.zalacznik-tabela.szeroka td {
+  padding: 2px 1px;
 }
 
 .zalacznik-akapit {

@@ -1,5 +1,5 @@
 // ============================================================================
-// renderer.js - wersja 1.9.8 (renderowanie HTML faktury)
+// renderer.js - wersja 1.9.9 (renderowanie HTML faktury)
 // ============================================================================
 // Zakładamy, że core.js i utils.js są załadowane przed renderer.js
 
@@ -1373,6 +1373,18 @@ function renderDodatkoweInformacjeHTML(faData) {
 // Załącznik: nagłówek bloku z XML w oryginalnej pisowni (do v1.9.2 wersalikami przez
 // .info-label), metadane parami, akapity ze znakami końca linii, tabele z liczbami
 // dec/int z przecinkiem i do prawej (komorkaZalacznika — wspólne z PDF).
+// Suma szerokości najdłuższych słów w kolumnach, jako wielokrotność rozmiaru pisma — tyle miejsca
+// tabela zajmie co najmniej. wiersze: tablice tekstów. Wspólne z PDF (pdfPismoTabeli,
+// pdfTabelaZalacznika).
+function szerokoscSlow(wiersze) {
+  // szerokość znaku w Roboto: wielkie litery, odstępy i przecinki, reszta
+  const szer = x => Array.from(x).reduce((a, z) => a + (/[A-ZĄĆĘŁŃÓŚŹŻ%@]/.test(z) ? 0.68 : /[\u00a0.,:;|]/.test(z) ? 0.26 : 0.57), 0);
+  // twarda spacja (separator tysięcy) i łącznik przed cyfrą (data) nie dzielą słowa; długie ciągi idą po KAWALEK_CIAGU
+  const slowo = kom => typeof kom !== 'string' ? 0
+    : Math.max(...kom.split(/[ \n]|-(?!\d)/).map(x => szer(x.length > DLUGI_CIAG ? x.slice(0, KAWALEK_CIAGU) : x)));
+  return wiersze[0].reduce((s, _k, i) => s + wiersze.reduce((m, w) => Math.max(m, slowo(w[i])), 0), 0);
+}
+
 function renderZalacznikHTML(zalacznikData) {
   if (!zalacznikData || !zalacznikData.bloki || zalacznikData.bloki.length === 0) return "";
 
@@ -1389,7 +1401,10 @@ function renderZalacznikHTML(zalacznikData) {
       html += kvHTML(tabela.metaDane.map(m => [m.klucz, m.wartosc]));
 
       if (tabela.kolumny.length > 0 && tabela.wiersze.length > 0) {
-        html += '<table class="zalacznik-tabela"><thead><tr>';
+        // Tabela szersza od faktury (do 20 kolumn) dostaje ciaśniejszy układ (v1.9.9)
+        const teksty = [tabela.kolumny.map(kol => kol.nazwa || '')].concat(tabela.wiersze.map(w => tabela.kolumny.map((_k, i) => w[i])));
+        const szeroka = szerokoscSlow(teksty) * 10 + tabela.kolumny.length * 9 > 700;
+        html += `<table class="zalacznik-tabela${szeroka ? ' szeroka' : ''}"><thead><tr>`;
         for (let kol of tabela.kolumny) html += `<th>${kol.nazwa || ''}</th>`;
         html += '</tr></thead><tbody>';
         for (let wiersz of tabela.wiersze) {
@@ -1588,6 +1603,17 @@ function escAttr(s) {
   return escHtml(s);
 }
 
+// Numer rachunku do przelewu: bez odstępów, łączników i prefiksu PL. Ta sama wartość idzie do
+// schowka, białej listy i kodu QR (do v1.9.8 kod QR dostawał „PL" i łączniki z XML).
+function czystyNRB(nrb) {
+  return nrb.replace(/[\s-]/g, '').replace(/^PL/i, '');
+}
+
+// Kod QR ZBP przyjmuje tylko polski numer: 26 cyfr. Dla innego rachunku kodu nie ma.
+function jestNRB(nrb) {
+  return /^\d{26}$/.test(czystyNRB(nrb));
+}
+
 function formatNRB(nrb) {
   const d = nrb.replace(/\s/g, '');
   if (d.length === 26) return d.replace(/(\d{2})(\d{4})(\d{4})(\d{4})(\d{4})(\d{4})(\d{4})/, '$1 $2 $3 $4 $5 $6 $7');
@@ -1676,6 +1702,7 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
   // komunikatem MPP z kwotą VAT, a kod QR ZBP nie ma na nią pola (zeskanowany dałby
   // zwykły przelew). Do v1.9.0 boks pomijał MPP i proponował zwykły przelew z kodem QR.
   const mpp = opts.mpp || null;
+  const kodQr = isPLN && !mpp && jestNRB(rachunki[0].nrRB);
 
   function copyRow(label, displayHtml, copyVal) {
     return `<div class="payment-field-row">
@@ -1688,7 +1715,7 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
   let accountsHtml = '';
   rachunki.forEach((r, i) => {
     const label = rachunki.length > 1 ? `Nr rachunku ${i + 1}` : 'Nr rachunku';
-    const cleanNrb = r.nrRB.replace(/\s/g, '').replace(/^PL/i, '');
+    const cleanNrb = czystyNRB(r.nrRB);
     // NIP i numer rachunku idą przez atrybuty data-*, a przycisk obsługuje akcja
     // „white-list" z js/ui.js. Nigdy jako argumenty wpisane w kod w atrybucie on*:
     // tam encje HTML są dekodowane PRZED wykonaniem JS, więc apostrof w wartości z XML
@@ -1741,7 +1768,7 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
   const qrSection = mpp ? `
     <div class="payment-qr-section">
       <div class="payment-qr-label">Kod QR (standard ZBP) nie obsługuje<br>przelewu MPP — dane wpisz<br>w formularzu przelewu VAT w banku</div>
-    </div>` : isPLN ? `
+    </div>` : kodQr ? `
     <div class="payment-qr-section">
       <div id="${qrId}"></div>
       <div class="payment-qr-label">Zeskanuj w aplikacji bankowej<br><small>standard ZBP</small></div>
@@ -1762,7 +1789,7 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
     if (mpp) tytulNotaHtml = '<div class="payment-title-note">W formularzu przelewu MPP wpisz ten numer w pole numeru faktury.</div>';
     if (nrFaktury) nrFakturyHtml = copyRow('Numer faktury', escAttr(nrFaktury), nrFaktury);
   } else if (opts.tytul) {
-    tytulNotaHtml = `<div class="payment-title-note">Nazwa pliku nie zawiera poprawnego numeru KSeF. Wpisz go w polu „Numer KSeF” nad fakturą, a trafi do tytułu${isPLN && !mpp ? ' i kodu QR' : ''}. Od 1 stycznia 2027 r. czynni podatnicy VAT podają go przy zapłacie za fakturę.</div>`;
+    tytulNotaHtml = `<div class="payment-title-note">Nazwa pliku nie zawiera poprawnego numeru KSeF. Wpisz go w polu „Numer KSeF” nad fakturą, a trafi do tytułu${kodQr ? ' i kodu QR' : ''}. Od 1 stycznia 2027 r. czynni podatnicy VAT podają go przy zapłacie za fakturę.</div>`;
   }
 
   return `<div class="payment-container">
@@ -1793,7 +1820,7 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
 function addPaymentQR(qrId, amount, nrb, nip, recipientName, title) {
   const el = document.getElementById(qrId);
   if (!el) return;
-  const digits = nrb.replace(/\s/g, '');
+  const digits = czystyNRB(nrb);
   const grosze = String(Math.round(parseFloat(amount) * 100)).padStart(6, '0');
   const name = recipientName.substring(0, 20);
   // Rekomendacja ZBP przewiduje 32 znaki tytułu, a numer KSeF ma 35. Ucięty byłby błędny,
