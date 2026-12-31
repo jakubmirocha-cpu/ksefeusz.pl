@@ -370,7 +370,7 @@ function pdfRenderDodatkoweInformacje(faData) {
   const kv = pdfKv(dodatkoweInformacjePary(faData, true));   // pary wspólne z HTML (v1.9.3)
   if (kv) content.push(kv);
 
-  // === NOWA WERSJA: Dodatkowe opisy (klucz-wartość) dla PDF ===
+  // Dodatkowe opisy (klucz-wartość)
   if (faData.dodatkoweOpisy && faData.dodatkoweOpisy.length > 0) {
 
     // Opisy bez wiersza - grid jak dotychczas
@@ -394,75 +394,75 @@ function pdfRenderDodatkoweInformacje(faData) {
       }
     });
 
-	if (opisyWedlugWiersza.size > 0) {
-	  content.push(pdfPodtytul(t('Dodatkowe informacje dla wierszy')));   // jak <h3> w HTML
+    if (opisyWedlugWiersza.size > 0) {
+      content.push(pdfPodtytul(t('Dodatkowe informacje dla wierszy')));   // jak <h3> w HTML
 
-	  const sortedWiersze = Array.from(opisyWedlugWiersza.keys()).sort((a, b) => parseInt(a) - parseInt(b));
-	  const sortedKlucze = Array.from(wszystkieKlucze).sort();
+      const sortedWiersze = Array.from(opisyWedlugWiersza.keys()).sort((a, b) => parseInt(a) - parseInt(b));
+      const sortedKlucze = Array.from(wszystkieKlucze).sort();
 
-	  // Dostosuj rozmiar czcionki do liczby kolumn
-	  const fontSize = sortedKlucze.length > 8 ? 6 : (sortedKlucze.length > 5 ? 7 : 8);
+      // Dostosuj rozmiar czcionki do liczby kolumn
+      const fontSize = sortedKlucze.length > 8 ? 6 : (sortedKlucze.length > 5 ? 7 : 8);
 
-	  // Przygotuj dane dla tabeli
-	  const tableBody = [];
+      // Przygotuj dane dla tabeli
+      const tableBody = [];
 
-	  // Nagłówek
-	  const headerRow = [{ text: t('Nr wiersza'), style: 'tableHeader' }];
-	  for (let klucz of sortedKlucze) {
-		headerRow.push({ text: klucz, style: 'tableHeader' });
-	  }
-	  tableBody.push(headerRow);
+      // Nagłówek
+      const headerRow = [{ text: t('Nr wiersza'), style: 'tableHeader' }];
+      for (let klucz of sortedKlucze) {
+        headerRow.push({ text: klucz, style: 'tableHeader' });
+      }
+      tableBody.push(headerRow);
 
-	  // Wiersze danych
-	  for (let nr of sortedWiersze) {
-		// Grupuj wartości dla tego samego klucza
-		const opisyMap = new Map();
-		for (let o of opisyWedlugWiersza.get(nr)) {
-		  if (!opisyMap.has(o.klucz)) {
-			opisyMap.set(o.klucz, []);
-		  }
-		  opisyMap.get(o.klucz).push(o.wartosc);
-		}
+      // Wiersze danych
+      for (let nr of sortedWiersze) {
+        // Grupuj wartości dla tego samego klucza
+        const opisyMap = new Map();
+        for (let o of opisyWedlugWiersza.get(nr)) {
+          if (!opisyMap.has(o.klucz)) {
+            opisyMap.set(o.klucz, []);
+          }
+          opisyMap.get(o.klucz).push(o.wartosc);
+        }
 
-		const row = [{ text: nr.toString(), alignment: 'center' }];
+        const row = [{ text: nr.toString(), alignment: 'center' }];
 
-		for (let klucz of sortedKlucze) {
-		  const wartosci = opisyMap.get(klucz);
-		  let wyswietlanaWartosc = '—';
+        for (let klucz of sortedKlucze) {
+          const wartosci = opisyMap.get(klucz);
+          let wyswietlanaWartosc = '—';
 
-		  if (wartosci) {
-			if (wartosci.length === 1) {
-			  wyswietlanaWartosc = wartosci[0];
-			} else {
-			  // Dla PDF używamy zwykłego tekstu, nie HTML
-			  wyswietlanaWartosc = wartosci.join(', ');
-			}
-		  }
+          if (wartosci) {
+            if (wartosci.length === 1) {
+              wyswietlanaWartosc = wartosci[0];
+            } else {
+              // Dla PDF używamy zwykłego tekstu, nie HTML
+              wyswietlanaWartosc = wartosci.join(', ');
+            }
+          }
 
-		  row.push({ text: wyswietlanaWartosc, fontSize: fontSize });
-		}
+          row.push({ text: wyswietlanaWartosc, fontSize: fontSize });
+        }
 
-		tableBody.push(row);
-	  }
+        tableBody.push(row);
+      }
 
-	  // Określ szerokości kolumn
-	  const widths = ['auto', ...Array(sortedKlucze.length).fill('*')];
+      // Określ szerokości kolumn
+      const widths = ['auto', ...Array(sortedKlucze.length).fill('*')];
 
-	  content.push({
-		table: {
-		  widths: widths,
-		  body: tableBody
-		},
-		layout: 'lightHorizontalLines',
-		margin: [0, 0, 0, 4],
-		fontSize: fontSize
-	  });
+      content.push({
+        table: {
+          widths: widths,
+          body: tableBody
+        },
+        layout: 'lightHorizontalLines',
+        margin: [0, 0, 0, 4],
+        fontSize: fontSize
+      });
 
-	  // Dodaj notkę jeśli dużo kolumn
-	  if (sortedKlucze.length > 8) {
-		content.push({ text: t('Tabela może być szeroka - w razie potrzeby przewiń w PDF.'), fontSize: 6, color: '#666666', margin: [0, 0, 0, 1] });
-	  }
-	}
+      // Dodaj notkę jeśli dużo kolumn
+      if (sortedKlucze.length > 8) {
+        content.push({ text: t('Tabela może być szeroka - w razie potrzeby przewiń w PDF.'), fontSize: 6, color: '#666666', margin: [0, 0, 0, 1] });
+      }
+    }
   }
 
   if (content.length === 1) return null;   // sam nagłówek sekcji
@@ -821,16 +821,7 @@ function pdfRowArray(w, isBefore, kol) {
   const cena = cenaWiersza(w, true);
   const cenaText = cena.brutto ? `${cena.tekst} ${t('(brutto)')}` : cena.tekst;
 
-  // Dla procedury marży - pokazujemy "—" zamiast 0
-  let nettoText, vatText;
-
-  if (w.czyMarza) {
-    nettoText = { text: '—', alignment: 'right', fontSize: 7, color: '#666666' };
-    vatText = { text: '—', alignment: 'right', fontSize: 7, color: '#666666' };
-  } else {
-    nettoText = { text: formatPrice(w.kwotaNetto, true), alignment: 'right', preserveWhiteSpace: true };
-    vatText = { text: formatPrice(w.kwotaVat, true), alignment: 'right', preserveWhiteSpace: true };
-  }
+  const kwota = v => ({ text: kwotaWiersza(v, w, true), alignment: 'right', preserveWhiteSpace: true });
 
   // Komórka "Cena po rabacie": efektywna cena jednostkowa (kwotaNetto / ilość)
   // — tylko gdy wiersz rzeczywiście ma rabat; wspólne z HTML (cenaPoRabacieTekst).
@@ -849,10 +840,10 @@ function pdfRowArray(w, isBefore, kol) {
   );
   if (kol.rabat) row.push(rabatCell);
   row.push(
-    nettoText,
+    kwota(w.kwotaNetto),
     { text: w.stawkaVatDisplay, alignment: 'center' },
-    vatText,
-    { text: formatPrice(w.kwotaBrutto, true), alignment: 'right', preserveWhiteSpace: true }
+    kwota(w.kwotaVat),
+    kwota(w.kwotaBrutto)
   );
   return row;
 }
@@ -1423,9 +1414,8 @@ function ustawNumerKSeF(wartosc) {
     return;
   }
   numerKSeFWpisany = numer;
-  const nip = numer.slice(0, 10);
-  const nipy = Array.from(currentXml.getElementsByTagNameNS(currentXml.documentElement.namespaceURI, 'NIP')).map(e => e.textContent.trim());
-  if (nipy.includes(nip)) komunikat('Numer KSeF przyjęty — jest w podglądzie i w PDF.', 'ok');
+  const nip = nipSpozaFaktury(numer);
+  if (!nip) komunikat('Numer KSeF przyjęty — jest w podglądzie i w PDF.', 'ok');
   else komunikat(`Uwaga: NIP ${nip} z numeru nie występuje wśród stron tej faktury — sprawdź, czy to numer tej faktury.`, 'ostrzezenie');
   przerysujPodglad();
 }
@@ -1552,11 +1542,10 @@ function pdfZPliku(xml, xmlContent, fileName, action) {
 // OBSŁUGA ZDARZEŃ
 // ============================================================================
 document.getElementById("fileInput").addEventListener("change", function() {
-  showLoading();
   const f = this.files[0];
-  if (!f) return;
+  if (!f) return;   // anulowany wybór pliku
+  showLoading();
 
-  currentFileName = f.name.replace(/\.xml$/i, "");
   const r = new FileReader();
 
   r.onload = function(e) {
@@ -1564,6 +1553,7 @@ document.getElementById("fileInput").addEventListener("change", function() {
       const xmlContent = e.target.result;
       const { xml, typ } = loadInvoiceXml(xmlContent);
 
+      currentFileName = f.name.replace(/\.xml$/i, "");
       currentXml = xml;
       currentXmlContent = xmlContent;
       zapomnijNumerKSeF();
@@ -1572,9 +1562,10 @@ document.getElementById("fileInput").addEventListener("change", function() {
       renderAny(xml, typ, currentFileName, xmlContent);
 
     } catch (err) {
+      // Poprzednia faktura znika razem z currentXml, inaczej przycisk PDF dałby jej PDF (v1.9.9)
+      clearFile();
       hideLoading();
       showError(err.message);
-      document.getElementById("pages").innerHTML = "";
     }
   };
 
@@ -1748,22 +1739,6 @@ function confirmGenerateAll() {
   document.getElementById('batchModalOverlay').style.display = 'flex';
 }
 
-function confirmPrintAll() {
-  const count = batchQueue.length;
-  if (count === 0) { showError("Brak faktur na liście."); return; }
-  const msg = `Zostanie otwartych <strong>${count} ${count === 1 ? 'okno druku' : count < 5 ? 'okna druku' : 'okien druku'}</strong>.<br>Dla każdej faktury pojawi się dialog drukowania.`;
-  document.getElementById('batchModalMsg').innerHTML = msg;
-  document.getElementById('batchModalTitle').textContent = 'Drukowanie faktur';
-  document.getElementById('batchModalConfirmBtn').textContent = 'Drukuj';
-  batchModalConfirmFn = () => {
-    closeBatchModal();
-    batchQueue.forEach((_, i) => {
-      setTimeout(() => printBatchPdf(i), i * 600);
-    });
-  };
-  document.getElementById('batchModalOverlay').style.display = 'flex';
-}
-
 function confirmGenerateAllYes() {
   if (batchModalConfirmFn) batchModalConfirmFn();
 }
@@ -1840,37 +1815,11 @@ document.getElementById('fileInputBatch').addEventListener('change', function() 
   this.value = '';
 });
 
-document.querySelectorAll('.section-btn').forEach(btn => {
-  btn.addEventListener('click', function() {
-    scrollToSection(this.getAttribute('data-section'));
-  });
-});
-
 window.addEventListener('beforeunload', function(e) {
   const pending = batchQueue.filter(entry => !entry.done);
   if (pending.length > 0) {
     e.preventDefault();
     e.returnValue = '';
-  }
-});
-
-window.addEventListener('scroll', function() {
-  const scrollTopBtn = document.getElementById('scrollTop');
-  if (scrollTopBtn) {
-    if (window.scrollY > 400) {
-      scrollTopBtn.classList.add('visible');
-    } else {
-      scrollTopBtn.classList.remove('visible');
-    }
-  }
-
-  // Reset aktywnej sekcji gdy użytkownik jest blisko góry strony
-  if (window.scrollY < 150) {
-    const firstBtn = document.querySelector('.section-btn');
-    if (firstBtn && !firstBtn.classList.contains('active')) {
-      document.querySelectorAll('.section-btn').forEach(btn => btn.classList.remove('active'));
-      firstBtn.classList.add('active');
-    }
   }
 });
 

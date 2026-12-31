@@ -246,7 +246,7 @@ function podzielDlugieCiagi(tekst) {
 
 function formatPrice(value, forPdf = false) {
   if (value === undefined || value === null || value === "") return forPdf ? "0,00" : "0,00";
-  
+
   // Konwersja na liczbę
   let num;
   if (typeof value === 'string') {
@@ -254,19 +254,19 @@ function formatPrice(value, forPdf = false) {
   } else {
     num = parseFloat(value);
   }
-  
+
   if (isNaN(num)) return forPdf ? "0,00" : "0,00";
-  
+
   // Zaokrąglenie do 2 miejsc
   const rounded = Math.round(num * 100) / 100;
   const fixed = rounded.toFixed(2);
   const parts = fixed.split('.');
   const integerPart = parts[0];
   const decimalPart = parts[1];
-  
+
   // Formatowanie z spacjami co 3 cyfry
   const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  
+
   if (forPdf) {
     // Dla PDF - zamień zwykłe spacje na niełamliwe Unicode (\u00A0)
     const withNbsp = formattedInteger.replace(/ /g, '\u00A0');
@@ -277,7 +277,7 @@ function formatPrice(value, forPdf = false) {
     return `${formattedIntegerHtml},${decimalPart}`;
   }
 }
-	
+
 
 // ============================================================================
 // LICZBY Z XML — bez zaokrąglania (v1.9.1)
@@ -473,11 +473,11 @@ function isValidUUID(uuid) {
 
 function parsePodmiot(node, typ = 'podmiot1') {
   if (!node) return null;
-  
+
   const daneId = node.getElementsByTagNameNS(ns, "DaneIdentyfikacyjne")[0];
   const adres = node.getElementsByTagNameNS(ns, "Adres")[0];
   const adresKoresp = node.getElementsByTagNameNS(ns, "AdresKoresp")[0];
-  
+
   // Podstawowe dane identyfikacyjne
   const result = {
     typ: typ,
@@ -490,7 +490,7 @@ function parsePodmiot(node, typ = 'podmiot1') {
     kodKrajuId: getText(daneId, "KodKraju"),
     nrID: getText(daneId, "NrID"),
     brakID: getText(daneId, "BrakID") === "1",
-    
+
     // Adres
     adres: adres ? {
       kodKraju: getText(adres, "KodKraju"),
@@ -498,14 +498,14 @@ function parsePodmiot(node, typ = 'podmiot1') {
       linia2: getText(adres, "AdresL2"),
       gln: getText(adres, "GLN")
     } : null,
-    
+
     adresKoresp: adresKoresp ? {
       kodKraju: getText(adresKoresp, "KodKraju"),
       linia1: getText(adresKoresp, "AdresL1"),
       linia2: getText(adresKoresp, "AdresL2"),
       gln: getText(adresKoresp, "GLN")
     } : null,
-    
+
     // Dodatkowe pola specyficzne dla podmiotu
     nrEORI: getText(node, "NrEORI"),
     nrKlienta: getText(node, "NrKlienta"),
@@ -513,16 +513,16 @@ function parsePodmiot(node, typ = 'podmiot1') {
     idNabywcy: getText(node, "IDNabywcy"),
     status: getText(node, "StatusInfoPodatnika"),
     udzial: getText(node, "Udzial"),
-    
+
     // Specjalne dla Podmiot2
     jst: getText(node, "JST"),
     gv: getText(node, "GV"),
-    
+
     // Rola (dla Podmiot3)
     rola: getText(node, "Rola"),
     rolaInna: getText(node, "RolaInna") === "1",
     opisRoli: getText(node, "OpisRoli"),
-    
+
     // Dane kontaktowe
     kontakty: Array.from(node.getElementsByTagNameNS(ns, "DaneKontaktowe")).map(kontakt => {
       const emaile = Array.from(kontakt.getElementsByTagNameNS(ns, "Email")).map(e => e.textContent.trim());
@@ -530,7 +530,7 @@ function parsePodmiot(node, typ = 'podmiot1') {
       return { emaile, telefony };
     })
   };
-  
+
   return result;
 }
 
@@ -540,31 +540,31 @@ function parsePodmiot(node, typ = 'podmiot1') {
 
 function parsePodmiotUpowazniony(node) {
   if (!node) return null;
-  
+
   const daneId = node.getElementsByTagNameNS(ns, "DaneIdentyfikacyjne")[0];
   const adres = node.getElementsByTagNameNS(ns, "Adres")[0];
   const adresKoresp = node.getElementsByTagNameNS(ns, "AdresKoresp")[0];
-  
+
   return {
     nip: getText(daneId, "NIP"),
     nazwa: getText(daneId, "Nazwa"),
     nrEORI: getText(node, "NrEORI"),
     rola: getText(node, "RolaPU"),
-    
+
     adres: adres ? {
       kodKraju: getText(adres, "KodKraju"),
       linia1: getText(adres, "AdresL1"),
       linia2: getText(adres, "AdresL2"),
       gln: getText(adres, "GLN")
     } : null,
-    
+
     adresKoresp: adresKoresp ? {
       kodKraju: getText(adresKoresp, "KodKraju"),
       linia1: getText(adresKoresp, "AdresL1"),
       linia2: getText(adresKoresp, "AdresL2"),
       gln: getText(adresKoresp, "GLN")
     } : null,
-    
+
     kontakty: Array.from(node.getElementsByTagNameNS(ns, "DaneKontaktowe")).map(kontakt => {
       const emaile = Array.from(kontakt.getElementsByTagNameNS(ns, "EmailPU")).map(e => e.textContent.trim());
       const telefony = Array.from(kontakt.getElementsByTagNameNS(ns, "TelefonPU")).map(t => t.textContent.trim());
@@ -610,7 +610,7 @@ function parsePlatnosc(node) {
     opis: getText(rach, "OpisRachunku"),
     typWlasny: getText(rach, "RachunekWlasnyBanku")
   }));
-  
+
   // Zapłaty częściowe
   const zaplatyCzesciowe = Array.from(node.getElementsByTagNameNS(ns, "ZaplataCzesciowa")).map(z => ({
     kwota: getText(z, "KwotaZaplatyCzesciowej"),
@@ -619,9 +619,9 @@ function parsePlatnosc(node) {
     platnoscInna: getText(z, "PlatnoscInna") === "1",
     opisPlatnosci: getText(z, "OpisPlatnosci")
   }));
-  
+
   const skontoNode = node.getElementsByTagNameNS(ns, "Skonto")[0];
-  
+
   return {
     zaplacono: getText(node, "Zaplacono") === "1",
     dataZaplaty: getText(node, "DataZaplaty"),
@@ -639,12 +639,12 @@ function parsePlatnosc(node) {
 
     rachunki: rachunki,
     rachunkiFaktora: rachunkiFaktora,
-    
+
     skonto: skontoNode ? {
       warunki: getText(skontoNode, "WarunkiSkonta"),
       wysokosc: getText(skontoNode, "WysokoscSkonta")
     } : null,
-    
+
     linkDoPlatnosci: getText(node, "LinkDoPlatnosci"),
     ipksef: getText(node, "IPKSeF")
   };
@@ -654,108 +654,61 @@ function parsePlatnosc(node) {
 // PARSER: Wiersz faktury (FaWiersz)
 // ============================================================================
 
-function parseFaWiersz(node, czyFakturaMarza = false) {
+// Kwoty wiersza: { netto, vat, brutto }, null = nie wiadomo (v1.9.9, test: tools/audyt/wiersze.js).
+// Wartość podana w XML zostaje bez zmian. Brakującą wyliczamy tylko przy znanej stawce
+// (stawka: liczba, 0 dla zw / np / oo / 0%, null gdy wystawca jej nie podał).
+// Zero zamiast wartości obok niezerowej drugiej strony (netto 0.00 przy brutto 100) to brak danych.
+function kwotyWiersza({ netto, vat, brutto, wartoscZCenyBrutto, stawka }) {
+  const grosze = x => Math.sign(x) * Math.round(Math.abs(x) * 100) / 100;
+  if (!netto && brutto) netto = null;
+  if (!brutto && netto) brutto = null;
+
+  // Ceny netto (P_11)
+  if (netto !== null) {
+    if (vat === null) vat = grosze(netto * (stawka || 0) / 100);
+    if (brutto === null) brutto = grosze(netto + vat);
+    return { netto, vat, brutto };
+  }
+  // Ceny brutto (P_11A, a bez niej P_9B × ilość) — netto to brutto pomniejszone o VAT
+  if (brutto === null && wartoscZCenyBrutto) brutto = grosze(wartoscZCenyBrutto);
+  if (brutto === null) return { netto, vat, brutto };
+  if (vat === null && stawka !== null) vat = grosze(brutto - brutto / (1 + stawka / 100));
+  if (vat !== null) netto = grosze(brutto - vat);
+  return { netto, vat, brutto };
+}
+
+function parseFaWiersz(node) {
   if (!node) return null;
-  
-  const safeParse = (val) => {
-    if (!val) return 0;
-    const cleaned = String(val).replace(/,/g, '.').replace(/\s/g, '');
-    const num = parseFloat(cleaned);
-    return isNaN(num) ? 0 : num;
+
+  // Liczba z XML albo null, gdy pola nie ma
+  const liczba = (tag) => {
+    const num = parseFloat(getText(node, tag).replace(/,/g, '.').replace(/\s/g, ''));
+    return isNaN(num) ? null : num;
   };
-  
-  const net = safeParse(getText(node, "P_11"));
+
   const rate = getText(node, "P_12");
-  const rateNum = parseFloat(rate) || 0;
-  const vatFromXml = safeParse(getText(node, "P_11Vat"));
-  const grossFromXml = safeParse(getText(node, "P_11A"));
-  
-  let cenaNetto = safeParse(getText(node, "P_9A"));
-  const cenaBrutto = safeParse(getText(node, "P_9B"));
-  const ilosc = safeParse(getText(node, "P_8B"));
-  
-  let kwotaNetto, kwotaBrutto, kwotaVat;
+  const stawkaOSS = getText(node, "P_12_XII");
+  // Procedura OSS: P_12 puste, stawka państwa konsumpcji w P_12_XII — w kolumnie VAT% („19% OSS")
+  const stawka = rate ? (parseFloat(rate) || 0) : (stawkaOSS ? parseFloat(stawkaOSS) || 0 : null);
   let stawkaVatDisplay = t(vatRateMap[rate]) || (rate ? rate + "%" : "—");
-  // Procedura OSS: P_12 puste, stawka państwa konsumpcji w P_12_XII — w kolumnie VAT% („19% OSS"),
-  // do v1.9.2 stało tam „—", a stawka w dopisku pod opisem (v1.9.3).
-  if (!rate && getText(node, "P_12_XII")) stawkaVatDisplay = `${formatProcent(getText(node, "P_12_XII"))}% OSS`;
-  
-  // Sprawdź czy to procedura marży (brak stawki VAT)
-  const czyMarza = !rate && grossFromXml > 0 && cenaBrutto > 0;
-  
-  if (czyMarza) {
-    // Procedura marży - pokazujemy tylko brutto
-    kwotaNetto = 0;
-    kwotaBrutto = grossFromXml;
-    kwotaVat = 0;
-    stawkaVatDisplay = t("marża");
-  }
-  // Sprawdź czy mamy wartości brutto, a brakuje netto (faktura w cenach brutto)
-  else if (grossFromXml > 0 && net === 0 && rateNum > 0) {
-    kwotaBrutto = grossFromXml;
-    kwotaNetto = kwotaBrutto / (1 + rateNum / 100);
-    kwotaVat = kwotaBrutto - kwotaNetto;
-    
-    kwotaNetto = Math.round(kwotaNetto * 100) / 100;
-    kwotaVat = Math.round(kwotaVat * 100) / 100;
-  } 
-  // Sprawdź czy mamy cenę brutto, a brakuje ceny netto
-  else if (cenaBrutto > 0 && cenaNetto === 0 && rateNum > 0) {
-    if (grossFromXml > 0) {
-      kwotaBrutto = grossFromXml;
-      kwotaNetto = kwotaBrutto / (1 + rateNum / 100);
-      kwotaVat = kwotaBrutto - kwotaNetto;
-    } else {
-      kwotaBrutto = cenaBrutto * ilosc;
-      kwotaNetto = kwotaBrutto / (1 + rateNum / 100);
-      kwotaVat = kwotaBrutto - kwotaNetto;
-    }
-    
-    kwotaNetto = Math.round(kwotaNetto * 100) / 100;
-    kwotaVat = Math.round(kwotaVat * 100) / 100;
-  } 
-  // Standardowy przypadek
-  else {
-    kwotaNetto = net;
-    kwotaBrutto = grossFromXml;
-    kwotaVat = vatFromXml;
-    
-    if (kwotaVat === 0 && kwotaNetto !== 0 && rateNum > 0) {
-      kwotaVat = kwotaNetto * (rateNum / 100);
-      kwotaVat = Math.round(kwotaVat * 100) / 100;
-    }
+  if (!rate && stawkaOSS) stawkaVatDisplay = `${formatProcent(stawkaOSS)}% OSS`;
 
-    if (kwotaBrutto === 0 && kwotaNetto !== 0) {
-      if (kwotaVat !== 0) {
-        kwotaBrutto = kwotaNetto + kwotaVat;
-      } else if (rateNum > 0) {
-        kwotaVat = kwotaNetto * (rateNum / 100);
-        kwotaVat = Math.round(kwotaVat * 100) / 100;
-        kwotaBrutto = kwotaNetto + kwotaVat;
-      } else {
-        kwotaBrutto = kwotaNetto;
-      }
-    }
-  }
-  
-  // Wylicz cenę jednostkową netto jeśli faktura wystawiona w cenach brutto (P_9B bez P_9A).
-  // Nie dotyczy marży — tam cena netto jednostkowa nie jest ujawniana z definicji.
-  if (cenaBrutto > 0 && cenaNetto === 0 && !czyMarza) {
-    if (rateNum > 0) {
-      cenaNetto = Math.round(cenaBrutto / (1 + rateNum / 100) * 10000) / 10000;
-    } else {
-      cenaNetto = cenaBrutto; // stawka 0%, zw, np — netto = brutto
-    }
+  let cenaNetto = liczba("P_9A") || 0;
+  const cenaBrutto = liczba("P_9B") || 0;
+  const ilosc = liczba("P_8B") || 0;
+  const wartoscZCenyBrutto = cenaBrutto && !cenaNetto && stawka !== null ? cenaBrutto * ilosc : 0;
+
+  const kwoty = kwotyWiersza({ netto: liczba("P_11"), vat: liczba("P_11Vat"), brutto: liczba("P_11A"), wartoscZCenyBrutto, stawka });
+
+  // Procedura marży: cena i wartość brutto bez żadnej stawki — netto i VAT nie są ujawniane („—")
+  const czyMarza = stawka === null && !!kwoty.brutto && !kwoty.netto && !!cenaBrutto;
+  if (czyMarza) stawkaVatDisplay = t("marża");
+
+  // Cena jednostkowa netto przy fakturze w cenach brutto (P_9B bez P_9A)
+  if (cenaBrutto && !cenaNetto && stawka !== null) {
+    cenaNetto = Math.round(cenaBrutto / (1 + stawka / 100) * 10000) / 10000;
   }
 
-  // Dla stawek zwolnionych
-  if (rate === 'zw' || rate === 'oo') {
-    if (grossFromXml > 0 && kwotaNetto === 0) {
-      kwotaNetto = grossFromXml;
-      kwotaVat = 0;
-    }
-  }
-  
   const znaczniki = [];
   const gtu = getText(node, "GTU");
   if (gtu) znaczniki.push(gtu);
@@ -763,19 +716,19 @@ function parseFaWiersz(node, czyFakturaMarza = false) {
   if (procedura) znaczniki.push(procedura);
   const zal15 = getText(node, "P_12_Zal_15");
   if (zal15 === "1") znaczniki.push("Zał.15");
-  
+
   return {
     nrWiersza: getText(node, "NrWierszaFa"),
     uuid: getText(node, "UU_ID"),
     stanPrzed: getText(node, "StanPrzed") === "1",
-    
+
     opis: getText(node, "P_7"),
     indeks: getText(node, "Indeks"),
     gtin: getText(node, "GTIN"),
     pkwiu: getText(node, "PKWiU"),
     cn: getText(node, "CN"),
     pkob: getText(node, "PKOB"),
-    
+
     ilosc: ilosc,
     iloscXml: getText(node, "P_8B"),        // tekst z pliku — do wyświetlenia (fmtQty)
     jednostka: getText(node, "P_8A"),
@@ -785,27 +738,25 @@ function parseFaWiersz(node, czyFakturaMarza = false) {
     cenaNettoXml: getText(node, "P_9A"),    // tekst z pliku — do wyświetlenia (formatCena)
     cenaBruttoXml: getText(node, "P_9B"),
     opusty: getText(node, "P_10"),
-    
-    kwotaNetto: kwotaNetto,
-    kwotaVat: kwotaVat,
-    kwotaBrutto: kwotaBrutto,
-    kwotaVatZXml: vatFromXml,
-    kwotaBruttoZXml: grossFromXml,
-    
+
+    kwotaNetto: kwoty.netto,                // null = nie wiadomo, komórka pusta (kwotaWiersza)
+    kwotaVat: kwoty.vat,
+    kwotaBrutto: kwoty.brutto,
+
     stawkaVat: rate,
     stawkaVatDisplay: stawkaVatDisplay,
-    stawkaOSS: getText(node, "P_12_XII"),
-    
+    stawkaOSS: stawkaOSS,
+
     kwotaAkcyzy: getText(node, "KwotaAkcyzy"),
     dataPozycji: getText(node, "P_6A"),
     kursWaluty: getText(node, "KursWaluty"),
-    
+
     gtu: gtu,
     gtuDisplay: t(gtuMap[gtu]) || gtu,
     procedura: procedura,
     proceduraDisplay: procedureMap[procedura] || procedura,
     zal15: zal15 === "1",
-    
+
     znaczniki: znaczniki,
     czyMarza: czyMarza
   };
@@ -817,10 +768,10 @@ function parseFaWiersz(node, czyFakturaMarza = false) {
 
 function parseFa(faNode) {
   if (!faNode) return null;
-  
+
   const okresFaNode = faNode.getElementsByTagNameNS(ns, "OkresFa")[0];
   const daneKorygList = Array.from(faNode.getElementsByTagNameNS(ns, "DaneFaKorygowanej"));
-  
+
   // Podsumowanie VAT - zbierz wszystkie pola
   const vatSummary = {
     p13_1: getText(faNode, "P_13_1"),
@@ -847,7 +798,7 @@ function parseFa(faNode) {
     p13_11: getText(faNode, "P_13_11"),
     p15: getText(faNode, "P_15")
   };
-  
+
   return {
     kodWaluty: getText(faNode, "KodWaluty"),
     dataWystawienia: getText(faNode, "P_1"),
@@ -855,17 +806,17 @@ function parseFa(faNode) {
     nrFaktury: getText(faNode, "P_2"),
     rodzaj: getText(faNode, "RodzajFaktury"),
     rodzajDisplay: t(invoiceTypeMap[getText(faNode, "RodzajFaktury")]) || t("FAKTURA"),
-    
+
     dataSprzedazy: getText(faNode, "P_6"),
     okresSprzedazy: okresFaNode ? {
       od: getText(okresFaNode, "P_6_Od"),
       do: getText(okresFaNode, "P_6_Do")
     } : null,
-    
+
     wz: Array.from(faNode.getElementsByTagNameNS(ns, "WZ")).map(w => w.textContent.trim()),
-    
+
     vatSummary: vatSummary,
-    
+
     // Korekty
     przyczynaKorekty: getText(faNode, "PrzyczynaKorekty"),
     typKorekty: getText(faNode, "TypKorekty"),
@@ -879,25 +830,25 @@ function parseFa(faNode) {
     okresFaKorygowanej: getText(faNode, "OkresFaKorygowanej"),
     nrFaKorygowany: getText(faNode, "NrFaKorygowany"),
     zaliczkiCzesciowe: parseZaliczkaCzesciowa(faNode),
-	podmiot1K: faNode.getElementsByTagNameNS(ns, "Podmiot1K")[0] ? 
+    podmiot1K: faNode.getElementsByTagNameNS(ns, "Podmiot1K")[0] ? 
     parsePodmiot1K(faNode.getElementsByTagNameNS(ns, "Podmiot1K")[0]) : null,
-	
+
     // Dodatkowe znaczniki
     fp: getText(faNode, "FP") === "1",
     tp: getText(faNode, "TP") === "1",
     zwrotAkcyzy: getText(faNode, "ZwrotAkcyzy") === "1",
-    
+
     kursWalutyZ: getText(faNode, "KursWalutyZ"),
     p15zk: getText(faNode, "P_15ZK"),
     kursWalutyZK: getText(faNode, "KursWalutyZK"),
-    
+
     // Faktury zaliczkowe
     fakturyZaliczkowe: Array.from(faNode.getElementsByTagNameNS(ns, "FakturaZaliczkowa")).map(fz => ({
       nrKSeF: getText(fz, "NrKSeFFaZaliczkowej"),
       nrPoza: getText(fz, "NrFaZaliczkowej"),
       znacznik: getText(fz, "NrKSeFZN") === "1"
     })),
-    
+
     // Dodatkowe opisy
     dodatkoweOpisy: Array.from(faNode.getElementsByTagNameNS(ns, "DodatkowyOpis")).map(opis => ({
       nrWiersza: getText(opis, "NrWiersza"),
@@ -913,11 +864,11 @@ function parseFa(faNode) {
 
 function parseAdnotacje(node) {
   if (!node) return null;
-  
+
   const zwolnienieNode = node.getElementsByTagNameNS(ns, "Zwolnienie")[0];
   const noweSrodkiNode = node.getElementsByTagNameNS(ns, "NoweSrodkiTransportu")[0];
   const pMarzyNode = node.getElementsByTagNameNS(ns, "PMarzy")[0];
-  
+
   // Nowe środki transportu
   let noweSrodki = null;
   if (noweSrodkiNode && getText(noweSrodkiNode, "P_22N") === "1") {
@@ -946,14 +897,14 @@ function parseAdnotacje(node) {
       }))
     };
   }
-  
+
   return {
     p16: getText(node, "P_16"),
     p17: getText(node, "P_17"),
     p18: getText(node, "P_18"),
     p18a: getText(node, "P_18A"),
     p23: getText(node, "P_23"),
-    
+
     zwolnienie: zwolnienieNode ? {
       p19: getText(zwolnienieNode, "P_19") === "1",
       p19a: getText(zwolnienieNode, "P_19A"),
@@ -961,9 +912,9 @@ function parseAdnotacje(node) {
       p19c: getText(zwolnienieNode, "P_19C"),
       p19n: getText(zwolnienieNode, "P_19N") === "1"
     } : null,
-    
+
     noweSrodkiTransportu: noweSrodki,
-    
+
     proceduraMarzy: pMarzyNode ? {
       wystepuje: getText(pMarzyNode, "P_PMarzy") === "1",
       brak: getText(pMarzyNode, "P_PMarzyN") === "1",
@@ -981,35 +932,35 @@ function parseAdnotacje(node) {
 
 function parseWarunkiTransakcji(node) {
   if (!node) return null;
-  
+
   // Umowy
   const umowy = Array.from(node.getElementsByTagNameNS(ns, "Umowy")).map(u => ({
     data: getText(u, "DataUmowy"),
     nr: getText(u, "NrUmowy")
   }));
-  
+
   const zamowienia = Array.from(node.getElementsByTagNameNS(ns, "Zamowienia")).map(z => ({
     data: getText(z, "DataZamowienia"),
     nr: getText(z, "NrZamowienia")
   }));
-  
+
   const partie = Array.from(node.getElementsByTagNameNS(ns, "NrPartiiTowaru")).map(p => p.textContent.trim());
-  
+
   // Transport
   const transporty = Array.from(node.getElementsByTagNameNS(ns, "Transport")).map(t => {
     const przewoznikNode = t.getElementsByTagNameNS(ns, "Przewoznik")[0];
     const przewoznikDane = przewoznikNode ? przewoznikNode.getElementsByTagNameNS(ns, "DaneIdentyfikacyjne")[0] : null;
     const przewoznikAdres = przewoznikNode ? przewoznikNode.getElementsByTagNameNS(ns, "AdresPrzewoznika")[0] : null;
-    
+
     const wysylkaZ = t.getElementsByTagNameNS(ns, "WysylkaZ")[0];
     const wysylkaDo = t.getElementsByTagNameNS(ns, "WysylkaDo")[0];
     const wysylkaPrzez = Array.from(t.getElementsByTagNameNS(ns, "WysylkaPrzez"));
-    
+
     return {
       rodzaj: getText(t, "RodzajTransportu"),
       transportInny: getText(t, "TransportInny") === "1",
       opisInnegoTransportu: getText(t, "OpisInnegoTransportu"),
-      
+
       przewoznik: przewoznikNode ? {
         nip: getText(przewoznikDane, "NIP"),
         nazwa: getText(przewoznikDane, "Nazwa"),
@@ -1025,31 +976,31 @@ function parseWarunkiTransakcji(node) {
           gln: getText(przewoznikAdres, "GLN")
         } : null
       } : null,
-      
+
       nrZlecenia: getText(t, "NrZleceniaTransportu"),
-      
+
       ladunek: getText(t, "OpisLadunku"),
       ladunekInny: getText(t, "LadunekInny") === "1",
       opisInnegoLadunku: getText(t, "OpisInnegoLadunku"),
       jednostkaOpakowania: getText(t, "JednostkaOpakowania"),
-      
+
       dataRozp: getText(t, "DataGodzRozpTransportu"),
       dataZak: getText(t, "DataGodzZakTransportu"),
-      
+
       wysylkaZ: wysylkaZ ? {
         kodKraju: getText(wysylkaZ, "KodKraju"),
         linia1: getText(wysylkaZ, "AdresL1"),
         linia2: getText(wysylkaZ, "AdresL2"),
         gln: getText(wysylkaZ, "GLN")
       } : null,
-      
+
       wysylkaDo: wysylkaDo ? {
         kodKraju: getText(wysylkaDo, "KodKraju"),
         linia1: getText(wysylkaDo, "AdresL1"),
         linia2: getText(wysylkaDo, "AdresL2"),
         gln: getText(wysylkaDo, "GLN")
       } : null,
-      
+
       wysylkaPrzez: wysylkaPrzez.map(wp => ({
         kodKraju: getText(wp, "KodKraju"),
         linia1: getText(wp, "AdresL1"),
@@ -1058,7 +1009,7 @@ function parseWarunkiTransakcji(node) {
       }))
     };
   });
-  
+
   return {
     umowy: umowy,
     zamowienia: zamowienia,
@@ -1077,18 +1028,18 @@ function parseWarunkiTransakcji(node) {
 
 function parseStopka(node) {
   if (!node) return null;
-  
+
   const informacje = Array.from(node.getElementsByTagNameNS(ns, "Informacje")).map(i => ({
     stopkaFaktury: getText(i, "StopkaFaktury")
   }));
-  
+
   const rejestry = Array.from(node.getElementsByTagNameNS(ns, "Rejestry")).map(r => ({
     pelnaNazwa: getText(r, "PelnaNazwa"),
     krs: getText(r, "KRS"),
     regon: getText(r, "REGON"),
     bdo: getText(r, "BDO")
   }));
-  
+
   return {
     informacje: informacje,
     rejestry: rejestry
@@ -1101,34 +1052,39 @@ function parseStopka(node) {
 
 function parseZalacznik(node) {
   if (!node) return null;
-  
+
   const bloki = Array.from(node.getElementsByTagNameNS(ns, "BlokDanych")).map(blok => {
     const metaDane = Array.from(blok.getElementsByTagNameNS(ns, "MetaDane")).map(m => ({
       klucz: getText(m, "ZKlucz"),
       wartosc: getText(m, "ZWartosc")
     }));
-    
+
     const akapity = Array.from(blok.getElementsByTagNameNS(ns, "Akapit")).map(a => a.textContent.trim());
-    
+
     const tabele = Array.from(blok.getElementsByTagNameNS(ns, "Tabela")).map(tabela => {
       const tMetaDane = Array.from(tabela.getElementsByTagNameNS(ns, "TMetaDane")).map(m => ({
         klucz: getText(m, "TKlucz"),
         wartosc: getText(m, "TWartosc")
       }));
-      
+
       const naglowek = tabela.getElementsByTagNameNS(ns, "TNaglowek")[0];
       const kolumny = naglowek ? Array.from(naglowek.getElementsByTagNameNS(ns, "Kol")).map(k => ({
         nazwa: getText(k, "NKom"),
         typ: k.getAttribute("Typ")
       })) : [];
-      
+
       const wiersze = Array.from(tabela.getElementsByTagNameNS(ns, "Wiersz")).map(w => 
         Array.from(w.getElementsByTagNameNS(ns, "WKom")).map(kom => kom.textContent.trim())
       );
-      
+
       const suma = tabela.getElementsByTagNameNS(ns, "Suma")[0];
       const sumaKomorki = suma ? Array.from(suma.getElementsByTagNameNS(ns, "SKom")).map(s => s.textContent.trim()) : [];
-      
+
+      // Schemat nie wymaga tylu nagłówków, ile komórek ma wiersz. Nadmiarowe komórki dostają
+      // kolumnę bez nazwy — do v1.9.8 znikały (v1.9.9)
+      const ileKolumn = Math.max(kolumny.length, sumaKomorki.length, ...wiersze.map(w => w.length));
+      while (kolumny.length < ileKolumn) kolumny.push({ nazwa: "", typ: null });
+
       return {
         opis: getText(tabela, "Opis"),
         metaDane: tMetaDane,
@@ -1137,7 +1093,7 @@ function parseZalacznik(node) {
         suma: sumaKomorki
       };
     });
-    
+
     return {
       naglowek: getText(blok, "ZNaglowek"),
       metaDane: metaDane,
@@ -1145,7 +1101,7 @@ function parseZalacznik(node) {
       tabele: tabele
     };
   });
-  
+
   return {
     bloki: bloki
   };
@@ -1157,27 +1113,27 @@ function parseZalacznik(node) {
 
 function parseRozliczenie(node) {
   if (!node) return null;
-  
+
   // Obciążenia
   const obciazenia = Array.from(node.getElementsByTagNameNS(ns, "Obciazenia")).map(obc => ({
     kwota: getText(obc, "Kwota"),
     powod: getText(obc, "Powod")
   }));
-  
+
   const sumaObciazen = getText(node, "SumaObciazen");
-  
+
   // Odliczenia
   const odliczenia = Array.from(node.getElementsByTagNameNS(ns, "Odliczenia")).map(odl => ({
     kwota: getText(odl, "Kwota"),
     powod: getText(odl, "Powod")
   }));
-  
+
   const sumaOdliczen = getText(node, "SumaOdliczen");
-  
+
   // Do zapłaty / Do rozliczenia
   const doZaplaty = getText(node, "DoZaplaty");
   const doRozliczenia = getText(node, "DoRozliczenia");
-  
+
   return {
     obciazenia: obciazenia,
     sumaObciazen: sumaObciazen,
@@ -1194,23 +1150,23 @@ function parseRozliczenie(node) {
 
 function parseZamowienie(node) {
   if (!node) return null;
-  
+
   const wartoscZamowienia = getText(node, "WartoscZamowienia");
-  
+
   // Wiersze zamówienia
   const wiersze = Array.from(node.getElementsByTagNameNS(ns, "ZamowienieWiersz")).map(w => {
     // Obliczenia VAT dla zamówienia
     const netto = parseFloat(getText(w, "P_11NettoZ") || 0);
     const vatZ = getText(w, "P_11VatZ");
     const stawka = getText(w, "P_12Z");
-    
+
     let vat;
     if (vatZ && vatZ !== "0") {
       vat = parseFloat(vatZ);
     } else {
       vat = netto * (parseFloat(stawka) || 0) / 100;
     }
-    
+
     // Znaczniki
     const znaczniki = [];
     const gtuZ = getText(w, "GTUZ");
@@ -1219,44 +1175,44 @@ function parseZamowienie(node) {
     if (proceduraZ) znaczniki.push(proceduraZ);
     const zal15Z = getText(w, "P_12Z_Zal_15");
     if (zal15Z === "1") znaczniki.push("Zał.15");
-    
+
     return {
       nrWiersza: getText(w, "NrWierszaZam"),
       uuid: getText(w, "UU_IDZ"),               // DODANE
       stanPrzed: getText(w, "StanPrzedZ") === "1",
-      
+
       opis: getText(w, "P_7Z"),
       indeks: getText(w, "IndeksZ"),
       gtin: getText(w, "GTINZ"),
       pkwiu: getText(w, "PKWiUZ"),
       cn: getText(w, "CNZ"),
       pkob: getText(w, "PKOBZ"),
-      
+
       ilosc: getText(w, "P_8BZ"),
       jednostka: getText(w, "P_8AZ"),
-      
+
       cenaNetto: getText(w, "P_9AZ"),
       kwotaNetto: netto,
       kwotaVat: vat,              // P_11VatZ albo wyliczone ze stawki — do obliczeń
       kwotaVatXml: vatZ,          // tylko P_11VatZ z XML — to trafia do wizualizacji
-      
+
       stawkaVat: stawka,
       stawkaVatDisplay: t(vatRateMap[stawka]) || (stawka ? stawka + "%" : "")
         || (getText(w, "P_12Z_XII") ? `${formatProcent(getText(w, "P_12Z_XII"))}% OSS` : ""),   // OSS jak w wierszach faktury
       stawkaOSS: getText(w, "P_12Z_XII"),
-      
+
       kwotaAkcyzy: getText(w, "KwotaAkcyzyZ"),
-      
+
       gtu: gtuZ,
       gtuDisplay: t(gtuMap[gtuZ]) || gtuZ,
       procedura: proceduraZ,
       proceduraDisplay: procedureMap[proceduraZ] || proceduraZ,
       zal15: zal15Z === "1",
-      
+
       znaczniki: znaczniki
     };
   });
-  
+
   return {
     wartoscZamowienia: wartoscZamowienia,
     wiersze: wiersze
@@ -1269,13 +1225,13 @@ function parseZamowienie(node) {
 
 function parseZaliczkaCzesciowa(node) {
   if (!node) return null;
-  
+
   const zaplaty = Array.from(node.getElementsByTagNameNS(ns, "ZaliczkaCzesciowa")).map(z => ({
     dataOtrzymania: getText(z, "P_6Z"),
     kwota: getText(z, "P_15Z"),
     kursWaluty: getText(z, "KursWalutyZW")
   }));
-  
+
   return {
     zaplaty: zaplaty
   };
@@ -1287,10 +1243,10 @@ function parseZaliczkaCzesciowa(node) {
 
 function parsePodmiot1K(node) {
   if (!node) return null;
-  
+
   const daneId = node.getElementsByTagNameNS(ns, "DaneIdentyfikacyjne")[0];
   const adres = node.getElementsByTagNameNS(ns, "Adres")[0];
-  
+
   return {
     prefiks: getText(node, "PrefiksPodatnika"),
     nip: getText(daneId, "NIP"),

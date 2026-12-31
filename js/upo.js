@@ -2,7 +2,6 @@
 // upo.js - wersja 1.9.9 (wizualizator UPO KSeF)
 // ============================================================================
 
-const UPO_NS = "http://upo.schematy.mf.gov.pl/KSeF/v4-3";
 
 let currentUpoXml = null;
 let currentUpoFileName = "";
@@ -13,7 +12,7 @@ let currentUpoFileName = "";
 
 function upoGetText(node, tag) {
   if (!node) return "";
-  const el = node.getElementsByTagNameNS(UPO_NS, tag)[0];
+  const el = node.getElementsByTagNameNS(NS_UPO, tag)[0];
   return el ? el.textContent.trim() : "";
 }
 
@@ -37,14 +36,14 @@ function parseUpo(xmlDom) {
   const root = xmlDom.documentElement;
 
   // Uwierzytelnienie — IdKontekstu to choice
-  const uwierzNode = root.getElementsByTagNameNS(UPO_NS, "Uwierzytelnienie")[0];
-  const idKontekstuNode = uwierzNode ? uwierzNode.getElementsByTagNameNS(UPO_NS, "IdKontekstu")[0] : null;
+  const uwierzNode = root.getElementsByTagNameNS(NS_UPO, "Uwierzytelnienie")[0];
+  const idKontekstuNode = uwierzNode ? uwierzNode.getElementsByTagNameNS(NS_UPO, "IdKontekstu")[0] : null;
   let idTyp = "", idWartosc = "";
   if (idKontekstuNode) {
-    const nip = idKontekstuNode.getElementsByTagNameNS(UPO_NS, "Nip")[0];
-    const idWew = idKontekstuNode.getElementsByTagNameNS(UPO_NS, "IdWewnetrzny")[0];
-    const vatUE = idKontekstuNode.getElementsByTagNameNS(UPO_NS, "IdZlozonyVatUE")[0];
-    const peppol = idKontekstuNode.getElementsByTagNameNS(UPO_NS, "IdDostawcyUslugPeppol")[0];
+    const nip = idKontekstuNode.getElementsByTagNameNS(NS_UPO, "Nip")[0];
+    const idWew = idKontekstuNode.getElementsByTagNameNS(NS_UPO, "IdWewnetrzny")[0];
+    const vatUE = idKontekstuNode.getElementsByTagNameNS(NS_UPO, "IdZlozonyVatUE")[0];
+    const peppol = idKontekstuNode.getElementsByTagNameNS(NS_UPO, "IdDostawcyUslugPeppol")[0];
     if (nip)    { idTyp = "NIP";          idWartosc = nip.textContent.trim(); }
     else if (idWew)  { idTyp = "ID wewnętrzny"; idWartosc = idWew.textContent.trim(); }
     else if (vatUE)  { idTyp = "VAT UE";        idWartosc = vatUE.textContent.trim(); }
@@ -55,7 +54,7 @@ function parseUpo(xmlDom) {
   const tokenKSeF   = uwierzNode ? upoGetText(uwierzNode, "NumerReferencyjnyTokenaKSeF") : "";
 
   // OpisPotwierdzenia — opcjonalne
-  const opisNode = root.getElementsByTagNameNS(UPO_NS, "OpisPotwierdzenia")[0];
+  const opisNode = root.getElementsByTagNameNS(NS_UPO, "OpisPotwierdzenia")[0];
   const opis = opisNode ? {
     strona:    upoGetText(opisNode, "Strona"),
     liczbaStron: upoGetText(opisNode, "LiczbaStron"),
@@ -65,7 +64,7 @@ function parseUpo(xmlDom) {
   } : null;
 
   // Dokumenty
-  const dokNodes = root.getElementsByTagNameNS(UPO_NS, "Dokument");
+  const dokNodes = root.getElementsByTagNameNS(NS_UPO, "Dokument");
   const dokumenty = Array.from(dokNodes).map(d => ({
     nipSprzedawcy:   upoGetText(d, "NipSprzedawcy"),
     nrKSeF:          upoGetText(d, "NumerKSeFDokumentu"),
@@ -110,7 +109,7 @@ function handleUpoFile(file) {
         throw new Error("Plik XML jest uszkodzony lub niepoprawnie sformatowany.");
 
       const root = xmlDom.documentElement;
-      if (root.localName !== "Potwierdzenie" || root.namespaceURI !== UPO_NS) {
+      if (root.localName !== "Potwierdzenie" || root.namespaceURI !== NS_UPO) {
         if (root.namespaceURI === NS_FA3 || root.namespaceURI === NS_FA_RR)
           throw new Error('To jest faktura, nie plik UPO. Uzyj zakladki "Wizualizator" aby ja zwizualizowac.');
         throw new Error("Plik nie jest dokumentem UPO KSeF. Oczekiwano schematu UPO v4-3.");

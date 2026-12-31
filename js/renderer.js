@@ -530,18 +530,6 @@ function zaplataCzesciowaText(z, forPdf = false) {
   return s;
 }
 
-// Rachunek bankowy — ten sam układ dla rachunku zwykłego i rachunku faktora
-// (do v1.8.7 kopia dla faktora nie miała opisu rachunku).
-function rachunekHTML(rach, etykieta) {
-  if (!rach.nrRB) return '';
-  let html = `<div style="margin-top: 5px;"><strong>${etykieta}:</strong> ${formatujRachunek(rach.nrRB)}`;
-  if (rach.swift) html += ` (SWIFT: ${rach.swift})`;
-  if (rach.typWlasny) html += `<br><small>${t(bankAccountTypeMap[rach.typWlasny]) || t('rachunek własny')}</small>`;
-  if (rach.nazwaBanku) html += `<br>${rach.nazwaBanku}`;
-  if (rach.opis) html += `<br><small>${rach.opis}</small>`;
-  return html + `</div>`;
-}
-
 // Link do płatności z XML (wartość po escDeep). Klikalny tylko zwykły adres http(s);
 // wszystko inne — javascript:, data:, adres względny — zostaje tekstem. Tekstem linku
 // jest sam adres: widać, dokąd prowadzi, także na wydruku.
@@ -558,19 +546,30 @@ function renderPaymentInfoHTML(p) {
   return kvHTML(pary);
 }
 
-// Efektywna cena jednostkowa po rabacie = kwotaNetto / ilość. Zwraca liczbę
-// tylko wtedy gdy rzeczywiście jest rabat (cena × ilość ≠ kwotaNetto). Działa
-// dla obu źródeł rabatu: jawnego P_10 (Opust) i rabatu zaszytego w kwotaNetto.
+// Kwota w tabeli pozycji (HTML i PDF): pusta, gdy nie ma jej w XML i nie da się jej wyliczyć;
+// „—" przy marży, gdzie netto i VAT z zasady nie są ujawniane.
+function kwotaWiersza(kwota, w, forPdf = false) {
+  if (kwota !== null) return formatPrice(kwota, forPdf);
+  return w.czyMarza ? '—' : '';
+}
+
+// Rabat (dodatni) albo narzut (ujemny) zaszyty w wartości wiersza: cena × ilość minus
+// wartość netto. null, gdy go nie ma. Fakturę w cenach brutto porównujemy w cenach brutto:
+// cena netto jest tam wyliczona i zaokrąglona, więc razy duża ilość dawała różnicę, której
+// w fakturze nie ma (do v1.9.8 „Narzut: 0,81" przy 100 000 szt.).
+function rabatWiersza(w) {
+  if (w.czyMarza || w.kwotaNetto === null) return null;
+  const wCenachBrutto = !niezerowa(w.cenaNettoXml) && w.cenaBrutto && w.kwotaBrutto;
+  const pelna = (wCenachBrutto ? w.cenaBrutto : w.cenaNetto) * w.ilosc;
+  const roznica = pelna - (wCenachBrutto ? w.kwotaBrutto : w.kwotaNetto);
+  if (!(pelna > 0.01) || Math.abs(roznica) <= 0.01) return null;
+  const pelnaNetto = wCenachBrutto ? pelna * w.kwotaNetto / w.kwotaBrutto : pelna;
+  return { kwota: pelnaNetto - w.kwotaNetto, procent: Math.abs(roznica / pelna * 100) };
+}
+
+// Efektywna cena jednostkowa po rabacie = kwotaNetto / ilość; null, gdy wiersz nie ma rabatu.
 function rabatEffectivePrice(w) {
-  if (w.czyMarza) return null;
-  const il = parseFloat(w.ilosc) || 0;
-  const cN = parseFloat(w.cenaNetto) || 0;
-  const kwN = parseFloat(w.kwotaNetto) || 0;
-  const expected = cN * il;
-  if (il > 0 && expected > 0.01 && Math.abs(expected - kwN) > 0.01) {
-    return kwN / il;
-  }
-  return null;
+  return w.ilosc > 0 && rabatWiersza(w) ? w.kwotaNetto / w.ilosc : null;
 }
 
 // Czy któryś wiersz ma rabat? Decyduje, czy w tabeli pojawia się kolumna
@@ -612,17 +611,9 @@ function dodatkiWiersza(w, forPdf = false) {
   //     jest deklarowane bez wpływu na kwotaNetto.
   //  2) Rabat/narzut zaszyty w wartości netto (gdy cena × ilość ≠ kwotaNetto) —
   //     pokazuje wartość i procent, bardziej użyteczne.
-  const expectedN = (parseFloat(w.cenaNetto) || 0) * (parseFloat(w.ilosc) || 0);
-  const actualN = parseFloat(w.kwotaNetto) || 0;
-  const hasCalcRabat = !w.czyMarza && expectedN > 0.01 && Math.abs(expectedN - actualN) > 0.01;
-  if (niezerowa(w.opusty) && !hasCalcRabat) d.push(`${t('Opust')}: ${formatCena(w.opusty, forPdf)}`);
-  if (hasCalcRabat) {
-    const diff = expectedN - actualN;
-    const pct = formatProcent(Math.abs(diff / expectedN * 100));
-    d.push(diff > 0
-      ? `${t('Rabat')}: ${formatPrice(diff, forPdf)} (${pct}%)`
-      : `${t('Narzut')}: ${formatPrice(-diff, forPdf)} (${pct}%)`);
-  }
+  const rabat = rabatWiersza(w);
+  if (niezerowa(w.opusty) && !rabat) d.push(`${t('Opust')}: ${formatCena(w.opusty, forPdf)}`);
+  if (rabat) d.push(`${rabat.kwota > 0 ? t('Rabat') : t('Narzut')}: ${formatPrice(Math.abs(rabat.kwota), forPdf)} (${formatProcent(rabat.procent)}%)`);
   if (w.dataPozycji) d.push(`${t('Data dostawy/wykonania')}: ${w.dataPozycji}`);   // P_6A (v1.9.3; było „Data:")
   if (niezerowa(w.kursWaluty)) d.push(`${t('Kurs')}: ${formatLiczbaXml(w.kursWaluty)}`);
   if (w.zal15) d.push(t('Zał.15'));
@@ -655,15 +646,6 @@ function cenaPoRabacieTekst(w, forPdf = false) {
 
 // kol — wynik kolumnyPozycji(): które z kolumn Indeks, EAN/GTIN, „Cena po rabacie" istnieją
 function rowHTML(w, isBefore, kol) {
-  const net = w.kwotaNetto;
-  const rateDisplay = w.stawkaVatDisplay;
-  const vat = w.kwotaVat;
-  const gross = w.kwotaBrutto;
-
-  // Dla procedury marży pokazujemy "—" zamiast 0
-  const pokazNetto = w.czyMarza ? '—' : formatPrice(net);
-  const pokazVat = w.czyMarza ? '—' : formatPrice(vat);
-
   // Opis z dodatkami
   let pelnyOpis = w.opis || '';
   const dodatki = dodatkiWiersza(w);
@@ -695,10 +677,10 @@ function rowHTML(w, isBefore, kol) {
   <td class="center">${w.jednostka || ''}</td>
   <td class="right">${cenaKomorka}</td>
   ${rabatCell}
-  <td class="right">${pokazNetto}</td>
-  <td class="center">${rateDisplay}</td>
-  <td class="right">${pokazVat}</td>
-  <td class="right">${formatPrice(gross)}</td>
+  <td class="right">${kwotaWiersza(w.kwotaNetto, w)}</td>
+  <td class="center">${w.stawkaVatDisplay}</td>
+  <td class="right">${kwotaWiersza(w.kwotaVat, w)}</td>
+  <td class="right">${kwotaWiersza(w.kwotaBrutto, w)}</td>
 </tr>`;
 }
 
@@ -857,8 +839,10 @@ function kwotaNaleznosci(faData, platnosc, rozliczenie, forPdf = false) {
   else if (p && p.znacznikZaplatyCzesciowej === '2') stan.push(t('Zapłacono w całości'));
   else if (p && p.znacznikZaplatyCzesciowej === '1') stan.push(t('Zapłacono w części'));
   else {
-    const termin = p && p.terminy.find(te => te.data);
-    if (termin) stan.push(t('Termin płatności {data}', { data: termin.data }));
+    // Kilka terminów (raty): do trzech wypisane, więcej jako zakres z liczbą (v1.9.9)
+    const daty = [...new Set((p ? p.terminy : []).map(te => te.data).filter(Boolean))].sort();
+    if (daty.length === 1) stan.push(t('Termin płatności {data}', { data: daty[0] }));
+    else if (daty.length > 1) stan.push(t('Terminy płatności {data}', { data: daty.length <= 3 ? daty.join(', ') : `${daty[0]} – ${daty[daty.length - 1]} (${daty.length})` }));
   }
   return { wiersze, stan };
 }
@@ -1296,7 +1280,7 @@ function renderDodatkoweInformacjeHTML(faData) {
       html += `<h3>${t('Dodatkowe informacje dla wierszy')}</h3>`;
 
       // === ROZWIĄZANIE: GRUPOWANIE KOLUMN W WIERSZE ===
-      const MAX_COLUMNS_PER_ROW = 5; // Maksymalnie 3 kolumny danych na wiersz tabeli
+      const MAX_COLUMNS_PER_ROW = 5; // najwyżej tyle kluczy w jednym wierszu tabeli
 
       // Oblicz ile wierszy potrzeba dla każdej pozycji
       const chunks = [];
@@ -1679,8 +1663,12 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
   const rachunki = opts.rachunki || (platnoscData && platnoscData.rachunki);
   const formaPrzelewu = opts.formaPrzelewu || "6";
   const pokazBialaListe = opts.whiteList !== false;
+  // Rachunek faktora (v1.9.9; do v1.9.8 boks go pomijał). Faktor to osobny odbiorca, a z XML
+  // nie wynika, na który rachunek zapłacić — pokazujemy oba, bez kodu QR.
+  const rachunkiFaktora = ((platnoscData && platnoscData.rachunkiFaktora) || []).filter(r => r.nrRB);
+  const jestFaktor = rachunkiFaktora.length > 0;
 
-  if (!platnoscData || !rachunki || rachunki.length === 0) return null;
+  if (!platnoscData || !rachunki || (rachunki.length === 0 && !jestFaktor)) return null;
   const forma = platnoscData.formaPlatnosci;
   if (forma && forma !== formaPrzelewu) return null;
   // Faktura opłacona: Zaplacono = 1 albo ZnacznikZaplatyCzesciowej = 2 (zapłacono
@@ -1694,15 +1682,17 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
   const currency = faData.kodWaluty || "PLN";
   const nrFaktury = faData.nrFaktury || "";
   const title = opts.tytul ? opts.tytul.tytul : nrFaktury;
-  const recipientName = p1Data?.nazwa || "";
-  const nip = p1Data?.nip || "";
-  const adres = p1Data?.adres || null;
+  // Tylko rachunek faktora = odbiorcą jest faktor (Podmiot3 o roli 1), nie sprzedawca
+  const odbiorca = rachunki.length > 0 ? p1Data : opts.faktor;
+  const recipientName = odbiorca?.nazwa || "";
+  const nip = odbiorca?.nip || "";
+  const adres = odbiorca?.adres || null;
   const isPLN = currency === "PLN";
   // Mechanizm podzielonej płatności (opts.mpp = { kwotaVat }) — przelew zleca się
   // komunikatem MPP z kwotą VAT, a kod QR ZBP nie ma na nią pola (zeskanowany dałby
   // zwykły przelew). Do v1.9.0 boks pomijał MPP i proponował zwykły przelew z kodem QR.
   const mpp = opts.mpp || null;
-  const kodQr = isPLN && !mpp && jestNRB(rachunki[0].nrRB);
+  const kodQr = isPLN && !mpp && !jestFaktor && jestNRB(rachunki[0].nrRB);
 
   function copyRow(label, displayHtml, copyVal) {
     return `<div class="payment-field-row">
@@ -1731,6 +1721,16 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
     </div>
     ${blRow}`;
   });
+  if (jestFaktor) {
+    if (rachunki.length > 0 && opts.faktor?.nazwa) accountsHtml += copyRow('Faktor', escAttr(opts.faktor.nazwa), opts.faktor.nazwa);
+    rachunkiFaktora.forEach((r, i) => {
+      const label = rachunkiFaktora.length > 1 ? `Rachunek faktora ${i + 1}` : 'Rachunek faktora';
+      accountsHtml += copyRow(label, `<span class="payment-nrb">${escAttr(formatNRB(r.nrRB))}</span>`, czystyNRB(r.nrRB));
+    });
+    accountsHtml += `<div class="payment-factor-note">${rachunki.length > 0
+      ? 'Wystawca podał też rachunek faktora. Przy faktoringu zapłata zwykle idzie właśnie tam. Sprawdź zapis o cesji na fakturze albo zapytaj wystawcę.' + (isPLN && !mpp ? ' Dlatego nie ma tu kodu QR.' : '')
+      : 'Wystawca podał tylko rachunek faktora, więc odbiorcą przelewu jest faktor.'}</div>`;
+  }
 
   const formattedAmountHtml = `${formatPrice(amount)}&nbsp;${escAttr(currency)}`;
   const formattedAmountCopy = amount.replace('.', ',');
@@ -1801,7 +1801,7 @@ function renderPaymentContainerHTML(p1Data, platnoscData, faData, qrId, opts = {
     <div class="payment-box">
       <div class="payment-fields">
         ${mppNotaHtml}
-        ${copyRow('Odbiorca', escAttr(recipientName), recipientName)}
+        ${recipientName ? copyRow('Odbiorca', escAttr(recipientName), recipientName) : ''}
         ${adresHtml}
         ${nipHtml}
         ${accountsHtml}
@@ -1928,7 +1928,7 @@ function tabelaPozycjiHTML(faData, wierszeArray) {
 
 function render(xml, fileName, xmlContent) {
   const root = xml.documentElement;
-  if (root.namespaceURI !== ns) { showError("Plik XML ma nieprawidłową przestrzeń nazw"); return; }
+  if (root.namespaceURI !== ns) throw new Error("Plik XML ma nieprawidłową przestrzeń nazw");
 
   document.getElementById("pages").innerHTML = "";
   document.getElementById("currentFile").textContent = fileName;
@@ -1941,10 +1941,10 @@ function render(xml, fileName, xmlContent) {
   odswiezPoleNumeruKSeF(fileName);   // pole „Numer KSeF", gdy nie ma go w nazwie pliku (v1.9.2)
 
   const fakturaNode = xml.getElementsByTagNameNS(ns, "Faktura")[0];
-  if (!fakturaNode) { showError("Nieprawidłowa struktura XML - brak elementu Faktura"); return; }
+  if (!fakturaNode) throw new Error("Nieprawidłowa struktura XML - brak elementu Faktura");
 
   const faNode = fakturaNode.getElementsByTagNameNS(ns, "Fa")[0];
-  if (!faNode) { showError("Brak elementu Fa w fakturze"); return; }
+  if (!faNode) throw new Error("Brak elementu Fa w fakturze");
 
   // ===== PARSOWANIE DANYCH =====
   // KAŻDY wynik parsowania, który trafia do HTML, przechodzi przez escDeep() — tekst
@@ -1986,7 +1986,7 @@ function render(xml, fileName, xmlContent) {
   const zalacznikData = escDeep(parseZalacznik(fakturaNode.getElementsByTagNameNS(ns, "Zalacznik")[0]));
 
   const wierszeNodes = faNode.getElementsByTagNameNS(ns, "FaWiersz");
-  if (wierszeNodes.length > 5000) { showError("Faktura zawiera zbyt wiele wierszy (max 5000)"); return; }
+  if (wierszeNodes.length > 5000) throw new Error("Faktura zawiera zbyt wiele wierszy (max 5000)");
   const wierszeArray = escDeep(Array.from(wierszeNodes).map(node => parseFaWiersz(node)));
 
   const xmlHash = calculateXmlHash(xmlContent);
@@ -2082,12 +2082,15 @@ function render(xml, fileName, xmlContent) {
   const tytul = tytulPrzelewu(fileName, faRaw.nrFaktury);
 
   const paymentQrId = 'pqr-' + Date.now();
-  const paymentHtml = renderPaymentContainerHTML(p1Raw, platnoscRaw, faRaw, paymentQrId, { amount: przelew.kwota, nota: przelew.nota, mpp, tytul });
+  // Faktor nazwany w fakturze (Podmiot3 o roli 1); przy kilku nie zgadujemy, czyj jest rachunek
+  const faktorzy = Array.from(p3Nodes).map(node => parsePodmiot(node, 'podmiot3')).filter(p => p.rola === '1');
+  const faktor = faktorzy.length === 1 ? faktorzy[0] : null;
+  const paymentHtml = renderPaymentContainerHTML(p1Raw, platnoscRaw, faRaw, paymentQrId, { amount: przelew.kwota, nota: przelew.nota, mpp, tytul, faktor });
   if (paymentHtml) {
     const paymentEl = document.createElement('div');
     paymentEl.innerHTML = paymentHtml;
     document.getElementById("pages").appendChild(paymentEl.firstElementChild);
-    if ((faRaw.kodWaluty || 'PLN') === 'PLN' && !mpp) {
+    if (document.getElementById(paymentQrId)) {   // miejsce na kod jest tylko, gdy kod ma powstać
       addPaymentQR(paymentQrId, przelew.kwota || '0', platnoscRaw.rachunki[0].nrRB, p1Raw?.nip || '', p1Raw?.nazwa || '', tytul.tytul);
     }
   }
@@ -2315,7 +2318,7 @@ function renderRR(xml, fileName, xmlContent) {
 
 function renderRRDokument(xml, fileName, xmlContent) {
   const root = xml.documentElement;
-  if (root.namespaceURI !== NS_FA_RR) { showError("Plik XML ma nieprawidłową przestrzeń nazw"); return; }
+  if (root.namespaceURI !== NS_FA_RR) throw new Error("Plik XML ma nieprawidłową przestrzeń nazw");
   setDocNs(NS_FA_RR);
 
   document.getElementById("pages").innerHTML = "";
@@ -2329,9 +2332,9 @@ function renderRRDokument(xml, fileName, xmlContent) {
   odswiezPoleNumeruKSeF(fileName);   // pole „Numer KSeF", gdy nie ma go w nazwie pliku (v1.9.2)
 
   const fakturaNode = xml.getElementsByTagNameNS(ns, "Faktura")[0];
-  if (!fakturaNode) { showError("Nieprawidłowa struktura XML - brak elementu Faktura"); return; }
+  if (!fakturaNode) throw new Error("Nieprawidłowa struktura XML - brak elementu Faktura");
   const frrNode = fakturaNode.getElementsByTagNameNS(ns, "FakturaRR")[0];
-  if (!frrNode) { showError("Brak elementu FakturaRR w dokumencie"); return; }
+  if (!frrNode) throw new Error("Brak elementu FakturaRR w dokumencie");
 
   // ===== PARSOWANIE =====
   // Jak w render(): wszystko, co trafia do HTML, przechodzi przez escDeep();
@@ -2350,7 +2353,7 @@ function renderRRDokument(xml, fileName, xmlContent) {
   const p2Data = escDeep(p2Raw);
   const p3DataArray = escDeep(Array.from(fakturaNode.getElementsByTagNameNS(ns, "Podmiot3")).map(n => parsePodmiot(n, 'podmiot3')));
 
-  if (frrNode.getElementsByTagNameNS(ns, "FakturaRRWiersz").length > 5000) { showError("Faktura zawiera zbyt wiele wierszy (max 5000)"); return; }
+  if (frrNode.getElementsByTagNameNS(ns, "FakturaRRWiersz").length > 5000) throw new Error("Faktura zawiera zbyt wiele wierszy (max 5000)");
   const rrRaw = parseFakturaRR(frrNode);
   const rrData = escDeep(rrRaw);
   const platnoscRaw = parsePlatnoscRR(frrNode.getElementsByTagNameNS(ns, "Platnosc")[0]);

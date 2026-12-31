@@ -165,7 +165,6 @@ window.addEventListener('resize', showMobileMessage);
 // ============================================================================
 // FUNKCJE POMOCNICZE INTERFEJSU
 // ============================================================================
-function goToPrivacy() { window.location.href = 'privacy.html'; }
 function switchTab(tabName) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -191,6 +190,14 @@ function showUploadArea() {
   clearFile();
 }
 
+// NIP z początku numeru KSeF, gdy nie ma go żadna strona faktury z podglądu; inaczej null.
+function nipSpozaFaktury(numerKSeF) {
+  if (!currentXml) return null;
+  const nip = numerKSeF.slice(0, 10);
+  const nipy = Array.from(currentXml.getElementsByTagNameNS(currentXml.documentElement.namespaceURI, 'NIP')).map(e => e.textContent.trim());
+  return nipy.includes(nip) ? null : nip;
+}
+
 // Pole „Numer KSeF" w belce wizualizatora (v1.9.2): widoczne, gdy nazwa pliku nie ma
 // poprawnego numeru albo numer już wpisano (żeby dało się go poprawić).
 function odswiezPoleNumeruKSeF(fileName) {
@@ -200,6 +207,18 @@ function odswiezPoleNumeruKSeF(fileName) {
   grupa.style.display = (numerKSeFWpisany || !(zPliku && isValidKSeFNumber(zPliku))) ? 'flex' : 'none';
   const pole = document.getElementById('ksefNumInput');
   if (pole && document.activeElement !== pole) pole.value = numerKSeFWpisany || '';
+
+  // Numer z nazwy pliku z NIP-em spoza faktury: ostrzeżenie, bo ten numer idzie też do tytułu
+  // przelewu (v1.9.9). Podpowiedź „nazwa pliku nie zawiera numeru" wtedy się nie należy.
+  const obcyNip = !numerKSeFWpisany && zPliku && isValidKSeFNumber(zPliku) ? nipSpozaFaktury(zPliku) : null;
+  const msg = document.getElementById('ksefNumMsg');
+  if (obcyNip && msg) {
+    grupa.style.display = 'flex';
+    msg.textContent = `Uwaga: NIP ${obcyNip} z numeru KSeF w nazwie pliku nie występuje wśród stron tej faktury. Sprawdź, czy plik nie ma nazwy innej faktury, albo wpisz właściwy numer.`;
+    msg.className = 'ksef-num-msg ostrzezenie';
+  }
+  const podpowiedz = grupa.querySelector('.ksef-num-hint');
+  if (podpowiedz) podpowiedz.style.display = obcyNip ? 'none' : '';
 }
 
 // Nowy plik w wizualizatorze — numer wpisany dla poprzedniego przestaje obowiązywać.
@@ -222,21 +241,6 @@ function clearFile() {
   if (newInvoiceBtn) newInvoiceBtn.style.display = 'none';
 }
 
-function scrollToSection(sectionId) {
-  const section = document.getElementById(sectionId);
-  if (section) {
-    const offset = 100;
-    const sectionPosition = section.getBoundingClientRect().top + window.pageYOffset - offset;
-    window.scrollTo({ top: sectionPosition, behavior: 'smooth' });
-    document.querySelectorAll('.section-btn').forEach(btn => btn.classList.remove('active'));
-    document.querySelector(`[data-section="${sectionId}"]`).classList.add('active');
-  }
-}
-
-function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
 function togglePaymentBox(btn) {
   const box = btn.nextElementSibling;
   const isOpen = box.classList.toggle('open');
@@ -251,7 +255,9 @@ function checkWhiteList(btn, nip, nrb) {
   resultEl.innerHTML = '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> sprawdzam...';
   resultEl.className = 'payment-bl-result loading';
 
-  const today = new Date().toISOString().slice(0, 10);
+  // Data z zegara użytkownika; toISOString dawał datę UTC, po północy jeszcze wczorajszą
+  const d = new Date();
+  const today = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
   // Adres API od 15.10.2026; dawny wl-api.mf.gov.pl MF wyłączyło w grudniu 2026 (v1.9.7).
   // Ten sam serwer musi stać w connect-src w .htaccess.
   const url = `https://wykazpodatnikowvat.mf.gov.pl/api/check/nip/${encodeURIComponent(nip)}/bank-account/${encodeURIComponent(nrb)}?date=${today}`;

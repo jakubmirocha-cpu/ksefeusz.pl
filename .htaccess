@@ -49,6 +49,10 @@ RewriteRule ^index\.html$ https://ksefeusz.pl/ [R=301,L]
         Header set Cache-Control "public, max-age=3600, must-revalidate"
     </FilesMatch>
 
+    # Przeglądarka nie zgaduje typu pliku i nie wysyła innym stronom pełnego adresu
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
     # ------------------------------------------------------------
     # Content-Security-Policy — egzekwowany od 2026-10-02,
     # bez 'unsafe-inline' w script-src od wersji 1.9.0

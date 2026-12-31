@@ -551,6 +551,7 @@
    i uwaga o numerze KSeF pod tytułem przelewu (v1.9.7).
    Wcięcie jak .payment-bl-row: tekst stoi pod wartością, nie pod etykietą. */
 .payment-amount-note,
+.payment-factor-note,
 .payment-title-note {
   padding-left: 98px;
   margin-top: -4px;
