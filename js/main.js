@@ -1613,6 +1613,9 @@ document.getElementById("fileInputPdf").addEventListener("change", function() {
 // BATCH PDF — kolejka wielu faktur
 // ============================================================================
 
+// Więcej faktur naraz nie ma praktycznego sensu: 500 PDF-ów to kilka minut pobierania,
+// a tysiące plików zawieszają kartę (v1.9.9). Liczbę podaje też index.html (panel i FAQ).
+const BATCH_LIMIT = 500;
 let batchQueue = []; // { xml, xmlContent, fileName, nrFaktury, rodzajDisplay, dostawca, kwotaBrutto, kodWaluty, done }
 
 // Kolejka może mieszać FA(3) i FA_RR — typ rozpoznajemy per plik i zapamiętujemy
@@ -1766,6 +1769,15 @@ function clearBatchQueue() {
 document.getElementById('fileInputBatch').addEventListener('change', function() {
   const files = Array.from(this.files);
   if (!files.length) return;
+  // Nadmiar odrzucamy w całości, przed czytaniem plików: przy wczytaniu części nie byłoby
+  // wiadomo, których faktur brakuje.
+  if (batchQueue.length + files.length > BATCH_LIMIT) {
+    this.value = '';
+    showError(`Lista mieści najwyżej ${BATCH_LIMIT} faktur. ` + (batchQueue.length
+      ? `Jest na niej już ${batchQueue.length}, a wybrano plików: ${files.length}. Wybierz mniej plików albo najpierw wyczyść listę.`
+      : `Wybrano plików: ${files.length}. Podziel je na mniejsze części.`), 20000);
+    return;
+  }
 
   let errors = [];
   let loaded = 0;
